@@ -1,6 +1,7 @@
-"""讀取設定：先看環境變數，再看 repo 根目錄的 .env（不需要 pip install python-dotenv）。
+"""讀取設定：先看環境變數，再看 .env（不需要 pip install python-dotenv）。
 
 .env 一行一個 KEY=VALUE，# 開頭是註解。已經在環境變數裡的值優先，不會被 .env 蓋掉。
+預設使用 repo 根目錄；獨立範例可在匯入前用 YTP_ENV_FILE 指定自己的設定檔。
 """
 from __future__ import annotations
 
@@ -8,9 +9,10 @@ import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+ENV_FILE = Path(os.environ.get("YTP_ENV_FILE") or ROOT / ".env").resolve()
 
 
-def load_dotenv(path: Path = ROOT / ".env") -> None:
+def load_dotenv(path: Path = ENV_FILE) -> None:
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8").splitlines():

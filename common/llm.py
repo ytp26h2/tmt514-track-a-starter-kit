@@ -24,6 +24,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 
 import config
 
@@ -39,6 +40,12 @@ class LLMError(RuntimeError):
 def provider_info() -> dict:
     model = MODEL or ("claude-sonnet-5-5" if PROVIDER == "anthropic" else "")
     return {"provider": PROVIDER, "model": model, "dry_run": PROVIDER not in ("anthropic", "openai")}
+
+
+def _official_openai(base_url: str) -> bool:
+    """OpenAI 官方或 Azure OpenAI 的端點（參數規則跟著 OpenAI 走）。"""
+    host = (urlparse(base_url).hostname or "").lower()
+    return host == "api.openai.com" or host.endswith(".openai.azure.com")
 
 
 def _post(url: str, headers: dict, body: dict, timeout: float) -> dict:
@@ -79,12 +86,22 @@ def chat(system: str, messages: list[dict], max_tokens: int = 4096, temperature:
         base = config.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
         if not MODEL:
             raise LLMError("使用 openai 相容服務時請設定 LLM_MODEL")
-        body = {"model": MODEL, "messages": [{"role": "system", "content": system}, *messages],
-                "max_tokens": max_tokens}
+        body = {"model": MODEL, "messages": [{"role": "system", "content": system}, *messages]}
+        # OpenAI 官方（GPT-5 以後的模型）只收 max_completion_tokens，送舊的 max_tokens 會回 400；
+        # Ollama 等相容服務則多半只認 max_tokens。
+        body["max_completion_tokens" if _official_openai(base) else "max_tokens"] = max_tokens
         if temperature is not None:
             body["temperature"] = temperature
-        data = _post(f"{base}/chat/completions", {"authorization": f"Bearer {key}"}, body, timeout)
-        return data["choices"][0]["message"]["content"]
+        url, headers = f"{base}/chat/completions", {"authorization": f"Bearer {key}"}
+        try:
+            data = _post(url, headers, body, timeout)
+        except LLMError as e:
+            # 推理模型只接受預設的 temperature：拿掉再試一次
+            if "temperature" not in body or not str(e).startswith("LLM API 錯誤 400") or "temperature" not in str(e):
+                raise
+            del body["temperature"]
+            data = _post(url, headers, body, timeout)
+        return data["choices"][0]["message"]["content"] or ""
 
     # dry-run：沒有 API key 時先把流程跑通
     print("\n" + "=" * 20 + " [dry-run] SYSTEM " + "=" * 20, file=sys.stderr)

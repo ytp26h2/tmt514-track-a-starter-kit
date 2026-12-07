@@ -33,7 +33,9 @@ starter-kit/
 │  └─ max-subarray-delete-one/   # 題包格式範例（題目、思路、正解、暴力、產生器、錯解、測資）
 ├─ 01-deep-dive/                 # 方向 1 技術鑽研：交出想法 → AI 照字面實作 → 對拍找最小反例
 ├─ 02-record-synthesis/          # 方向 2 紀錄綜整：AC 後 AI 訪談 → 洞見卡 → 間隔複習
-└─ 03-new-problem/               # 方向 3 創意新題：你出點子和正解 → AI 寫暴力解、產生器、錯解 → 程式對拍、做測資、驗測資強度
+├─ 03-new-problem/               # 方向 3 創意新題：你出點子和正解 → AI 寫暴力解、產生器、錯解 → 程式對拍、做測資、驗測資強度
+└─ examples/
+   └─ fusion-lab/                # 完整作品範例：雙題融合出題器（方向 3）→ python examples/fusion-lab/serve.py
 ```
 
 ## 先跑跑看（不需要 API key）

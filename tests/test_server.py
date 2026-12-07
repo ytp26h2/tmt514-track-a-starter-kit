@@ -59,6 +59,48 @@ class ValidateTest(unittest.TestCase):
         self.assertEqual(r.attempts, 2)
 
 
+class OpenAIParamsTest(unittest.TestCase):
+    """openai 分支送出的參數：官方端點用 max_completion_tokens、相容服務用 max_tokens；temperature 被拒時拿掉重試。"""
+
+    def run_chat(self, base, fake_post, temperature=None):
+        from unittest import mock
+        with mock.patch.object(llm, "PROVIDER", "openai"), mock.patch.object(llm, "MODEL", "m"), \
+                mock.patch.dict(os.environ, {"OPENAI_BASE_URL": base, "OPENAI_API_KEY": "k"}), \
+                mock.patch.object(llm, "_post", fake_post):
+            return llm.chat("sys", [{"role": "user", "content": "hi"}], max_tokens=123, temperature=temperature)
+
+    def test_token_param(self):
+        for base, key in (("https://api.openai.com/v1", "max_completion_tokens"),
+                          ("https://x.openai.azure.com/openai/v1", "max_completion_tokens"),
+                          ("http://localhost:11434/v1", "max_tokens")):
+            sent = []
+            ok = {"choices": [{"message": {"content": "ok"}}]}
+            self.assertEqual(self.run_chat(base, lambda u, h, b, t: sent.append(dict(b)) or ok), "ok")
+            self.assertEqual(sent[0].get(key), 123, base)
+            self.assertEqual(len({"max_tokens", "max_completion_tokens"} & sent[0].keys()), 1)
+
+    def test_temperature_retry(self):
+        sent = []
+
+        def fake(u, h, b, t):
+            sent.append(dict(b))
+            if "temperature" in b:
+                raise llm.LLMError("LLM API 錯誤 400：Unsupported value: 'temperature' does not support 0")
+            return {"choices": [{"message": {"content": "ok"}}]}
+        self.assertEqual(self.run_chat("https://api.openai.com/v1", fake, temperature=0), "ok")
+        self.assertEqual([("temperature" in b) for b in sent], [True, False])
+
+    def test_other_errors_not_retried(self):
+        sent = []
+
+        def fake(u, h, b, t):
+            sent.append(b)
+            raise llm.LLMError("LLM API 錯誤 401：invalid api key")
+        with self.assertRaises(llm.LLMError):
+            self.run_chat("https://api.openai.com/v1", fake, temperature=0)
+        self.assertEqual(len(sent), 1)
+
+
 class DataPackTest(unittest.TestCase):
     def test_sample(self):
         dp = DataPack()
