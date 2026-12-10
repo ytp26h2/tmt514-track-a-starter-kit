@@ -141,7 +141,7 @@
     const t = r.target;
     const tr = tier(d.score);
     const badge = r.dry_run
-      ? h("span", { class: "badge warn", title: "還沒設定 LLM，顯示的是範例資料" }, "dry-run 範例")
+      ? h("span", { class: "badge warn", title: "還沒設定 LLM，顯示的是範例資料。在 starter kit 根目錄的 .env 設定；從 .vsix 安裝的話，用設定 nameRoast.envFile 指到那份 .env" }, "dry-run 範例")
       : h("span", { class: "badge" }, r.model || "LLM");
     const els = {};
     els.target = h("section", { class: "target" },

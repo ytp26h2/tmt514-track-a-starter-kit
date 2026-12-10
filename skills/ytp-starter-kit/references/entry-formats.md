@@ -27,6 +27,7 @@
 ## VS Code 擴充套件（`shells/vscode-extension/`）
 
 - 執行：第一次先在這個資料夾執行 `mkdir -p .vscode && cp launch.json.example .vscode/launch.json`；之後用 VS Code 開啟這個資料夾按 F5，會開一個載入擴充套件的新視窗，並直接開啟 `sample/` 的範例檔。沒有 `.vscode/launch.json` 時，VS Code 會要你選擇偵錯工具，選「VS Code Extension Development」。
+- 給隊友或評審安裝：`python shells/vscode-extension/make_vsix.py` 打包成 .vsix（只用 Python 標準函式庫），在「擴充功能」→「⋯」→「從 VSIX 安裝…」。新增的檔案要加進 `make_vsix.py` 的 `FILES`；裝好之後後端一樣要先啟動。
 - 新增指令：
   1. `package.json` 的 `contributes.commands` 加一筆（`command`、`title`），需要右鍵選單就加到 `contributes.menus`。
   2. `extension.js` 的 `activate` 裡 `vscode.commands.registerCommand(...)`，用 `wrap()` 包起來，錯誤會顯示成通知。

@@ -32,6 +32,8 @@ Windows 可以手動建立 `.vscode` 資料夾，再把 `launch.json.example` �
 
 ![步驟 1：打開資料夾，按 F5](doc/step-1-launch.svg)
 
+不想每次按 F5，也可以打包成 .vsix 裝進平常用的 VS Code，見下方「打包成 .vsix」。
+
 ### 2. 在函式名稱上按右鍵
 
 在新視窗裡，對 `solve` 按右鍵 →「**銳評這個函式名稱**」。
@@ -65,6 +67,23 @@ AI 的建議先不給看。在「換你取名」打一個你覺得更好的名�
 
 > **沒有 API key 也能跑完整個流程**，只是面板顯示的是 dry-run 範例。
 > 要真的銳評：照根目錄 README 的「接上 LLM」設定 starter kit 根目錄的 `.env`，再回到原本的 VS Code 視窗按 Ctrl+Shift+F5（macOS：Cmd+Shift+F5）重新啟動擴充套件，後端會跟著重開。
+
+## 打包成 .vsix，裝進平常用的 VS Code
+
+不想每次都按 F5 開「擴充套件開發主機」，可以打包成 .vsix 安裝。在 starter kit 根目錄執行：
+
+```bash
+python3 examples/vscode-name-roast/make_vsix.py
+# → examples/vscode-name-roast/ytp-name-roast-0.1.0.vsix
+```
+
+安裝：在 VS Code 的「擴充功能」面板按右上角「⋯」→「從 VSIX 安裝…」選這個檔案，或執行 `code --install-extension examples/vscode-name-roast/ytp-name-roast-0.1.0.vsix`。
+要移除，就在「擴充功能」面板找到「YTP 範例：函式命名銳評」解除安裝。
+
+- 打包只用 Python 標準函式庫，不需要 npm 或 vsce。.vsix 其實是一個 zip，裡面放了什麼寫在 `make_vsix.py` 的開頭。
+- 裝好之後，擴充套件會被複製到 VS Code 自己的資料夾，碰不到 starter kit 的檔案，所以後端（`server.py` 和 `common/` 的三個檔案）和 10 題的小資料包會一起打包進去。電腦上還是要有 Python 3.10 以上。
+- **API key 不會被打包。** 用 VS Code 開啟 starter kit 資料夾時，會自動讀根目錄的 `.env`；在其他資料夾使用時，在設定 `nameRoast.envFile` 填那份 `.env` 的路徑。都沒有就是 dry-run。
+- 改了程式要重新打包、重新安裝。`.gitignore` 已經排除 `*.vsix`，打出來的檔案不會被 commit。
 
 ## 換一份程式碼：從資料包抽一份
 
@@ -105,6 +124,7 @@ AI 的建議先不給看。在「換你取名」打一個你覺得更好的名�
 |---|---|---|
 | `nameRoast.serverUrl` | `http://127.0.0.1:8791` | 後端網址；自動啟動時，埠號也跟著它 |
 | `nameRoast.autoStartServer` | `true` | 找不到後端時自動啟動 `server.py` |
+| `nameRoast.envFile` | 空白 | LLM 設定檔（starter kit 根目錄的 `.env`）的路徑；從 .vsix 安裝、又不是在 starter kit 資料夾裡用時才需要 |
 | `nameRoast.pythonCommand` | 空白（Windows 用 `py`，其他系統用 `python3`） | 啟動後端用的 Python 指令 |
 | `nameRoast.animations` | `true` | 分數揭曉的拉霸、彩帶、火焰、震動等動畫；面板右上角也能切換。沒有特別設定時，系統開了「減少動態效果」就預設關閉 |
 | `nameRoast.simulate` | 空白 | 練習出錯處理：`bad_json`、`timeout` |
@@ -121,6 +141,7 @@ AI 的建議先不給看。在「換你取名」打一個你覺得更好的名�
 | `media/panel.js`、`media/panel.css` | 面板畫面與動畫（粒子特效是一張播完就拿掉的 canvas）；LLM 的輸出一律用 `textContent` 放進畫面，不用 `innerHTML` |
 | `server.py` | 本機後端：找函式、呼叫 LLM、檢查輸出、從資料包抽提交 |
 | `sample/roast-me.cpp` | 練習檔：六個名字取得有好有壞的函式 |
+| `make_vsix.py` | 打包成 .vsix（只用 Python 標準函式庫） |
 | `launch.json.example` | 按 F5 時的啟動設定（複製到 `.vscode/launch.json`） |
 | `doc/` | 這份 README 的示意圖與圖卡（SVG） |
 

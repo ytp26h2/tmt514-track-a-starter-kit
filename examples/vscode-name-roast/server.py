@@ -7,6 +7,9 @@
 通常不用手動開：擴充套件找不到後端時會自己啟動這支程式。
 LLM 設定讀 starter kit 根目錄的 .env（和 server/app.py 同一份）；沒設定就是 dry-run。
 
+從 .vsix 安裝時（make_vsix.py 打包），這支程式和 common/、data/sample-v0.1/ 一起被複製到 VS Code 的擴充套件資料夾，
+這時改用打包在旁邊的 common/；.env 由擴充套件用環境變數 YTP_ENV_FILE 告訴這裡（見 common/config.py）。
+
 一次銳評的流程（規範三）：
   1. 程式找出你選的是哪個函式、名字是什麼、在檔案裡怎麼被呼叫（不靠 LLM）
   2. 呼叫 LLM，要求固定格式的 JSON：分數、一句銳評、理由、更好的名字
@@ -37,14 +40,28 @@ from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-sys.path.insert(0, str(ROOT / "common"))
-import config  # noqa: E402  讀根目錄的 .env
+# 在 starter kit 裡：用根目錄的 common/；從 .vsix 安裝：用打包在旁邊的 common/
+COMMON = ROOT / "common" if (ROOT / "common" / "llm.py").is_file() else HERE / "common"
+sys.path.insert(0, str(COMMON))
+import config  # noqa: E402  讀 .env（預設 starter kit 根目錄；YTP_ENV_FILE 可以指定別的）
+import datapack  # noqa: E402
 import llm  # noqa: E402
 from datapack import DataPack  # noqa: E402
 
+
+def load_datapack() -> DataPack:
+    """DATAPACK 的相對路徑以 .env 所在的資料夾為準；找不到就用預設的資料包（.vsix 裡是 10 題的小資料包）。"""
+    want = config.get("DATAPACK")
+    if want:
+        for base in (config.ENV_FILE.parent, config.ROOT):
+            if (base / want / "problems.jsonl").is_file():
+                return DataPack((base / want).resolve())
+    return DataPack(datapack.DEFAULT)
+
+
 HOST = "127.0.0.1"
 PORT = int(config.get("ROAST_PORT", "8791"))
-DATA = DataPack()
+DATA = load_datapack()
 MAX_DOCUMENT = 200_000
 
 # ---------------------------------------------------------------------------
@@ -637,6 +654,7 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         if url.path == "/api/health":
             return self._handle(lambda: {"ok": True, "service": "name-roast", **llm.provider_info(),
+                                         "env_file": str(config.ENV_FILE) if config.ENV_FILE.is_file() else None,
                                          "datapack": DATA.summary()})
         if url.path == "/api/random-submission":
             return self._handle(lambda: random_submission(int(q["seed"]) if q.get("seed", "").isdigit() else None))
@@ -667,6 +685,8 @@ def main():
     info = llm.provider_info()
     mode = "dry-run：回傳範例資料，不呼叫 LLM" if info["dry_run"] else f"{info['provider']} · {info['model']}"
     print(f"函式命名銳評後端：http://{HOST}:{PORT}（{mode}）", flush=True)
+    env = config.ENV_FILE if config.ENV_FILE.is_file() else "沒有找到 .env"
+    print(f"設定檔：{env}；資料包：{DATA.summary()['folder']}（{len(DATA.problems)} 題）", flush=True)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

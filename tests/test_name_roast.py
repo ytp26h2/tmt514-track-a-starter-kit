@@ -2,10 +2,15 @@
 import importlib.util
 import json
 import os
+import subprocess
+import sys
+import tempfile
 import threading
 import unittest
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -209,6 +214,47 @@ class RoastApiTest(unittest.TestCase):
         f = s["functions"][s["pick"]]
         self.assertTrue(s["code"].startswith(f"// 資料包 {s['problem']}"))
         self.assertTrue(s["code"][f["start"]:f["end"]].endswith("}"))
+
+
+class VsixTest(unittest.TestCase):
+    """make_vsix.py 打出來的 .vsix：格式正確，而且裝好之後（離開 starter kit）後端照樣能跑。"""
+
+    def test_package_and_standalone_backend(self):
+        spec = importlib.util.spec_from_file_location("make_vsix", EXAMPLE / "make_vsix.py")
+        make_vsix = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(make_vsix)
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            with zipfile.ZipFile(make_vsix.build(tmp / "x.vsix")) as z:
+                names = set(z.namelist())
+                for must in ("extension.vsixmanifest", "[Content_Types].xml", "extension/package.json", "extension/readme.md",
+                             "extension/server.py", "extension/common/llm.py", "extension/media/panel.js",
+                             "extension/data/sample-v0.1/problems.jsonl", "extension/LICENSE.txt"):
+                    self.assertIn(must, names)
+                self.assertFalse([n for n in names if ".env" in n or "__pycache__" in n])  # 不會把金鑰打包進去
+                ns = "{http://schemas.microsoft.com/developer/vsx-schema/2011}"
+                ident = ET.fromstring(z.read("extension.vsixmanifest")).find(f".//{ns}Identity")
+                pkg = json.loads(z.read("extension/package.json"))
+                self.assertEqual((ident.get("Id"), ident.get("Version"), ident.get("Publisher")),
+                                 (pkg["name"], pkg["version"], pkg["publisher"]))
+                types = z.read("[Content_Types].xml").decode()
+                for ext in {Path(n).suffix for n in names if n != "[Content_Types].xml"}:
+                    self.assertIn(f'Extension="{ext}"', types)
+                z.extractall(tmp)
+            script = ("import importlib.util, json, sys\n"
+                      "s = importlib.util.spec_from_file_location('srv', sys.argv[1])\n"
+                      "m = importlib.util.module_from_spec(s); s.loader.exec_module(m)\n"
+                      "r = m.roast({'document': 'int twice(int x) { return x * 2; }', 'selection': [5, 5]})\n"
+                      "print(json.dumps({'common': str(m.COMMON), 'problems': len(m.DATA.problems), 'ok': r['ok'],"
+                      " 'name': r['target']['name'], 'sub': bool(m.random_submission(1)['functions'])}))\n")
+            env = {k: v for k, v in os.environ.items() if not k.startswith(("LLM_", "YTP_", "DATAPACK"))}
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            run = subprocess.run([sys.executable, "-c", script, str(tmp / "extension/server.py")], cwd=tmp, env=env,
+                                 capture_output=True, text=True, timeout=60)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            info = json.loads(run.stdout.strip().splitlines()[-1])
+            self.assertEqual(Path(info["common"]), tmp / "extension/common")  # 用的是打包在裡面的 common/
+            self.assertEqual((info["problems"], info["ok"], info["name"], info["sub"]), (10, True, "twice", True))
 
 
 if __name__ == "__main__":

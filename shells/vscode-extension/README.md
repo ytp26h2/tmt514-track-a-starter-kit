@@ -15,6 +15,17 @@
 
 檔名是題號（例如 `CF1005D.cpp`、`1005D.py`）時會自動對應題目。
 
+## 打包成 .vsix（給隊友或評審安裝）
+
+```bash
+python shells/vscode-extension/make_vsix.py
+# → shells/vscode-extension/ytp-starter-kit-vscode-0.2.0.vsix
+```
+
+- 安裝：在 VS Code 的「擴充功能」面板按右上角「⋯」→「從 VSIX 安裝…」，或執行 `code --install-extension shells/vscode-extension/ytp-starter-kit-vscode-0.2.0.vsix`。裝好之後一樣要先執行 `python server/app.py`。
+- 只用 Python 標準函式庫，不需要 npm 或 vsce。新增了檔案（例如 Webview 用的 `media/`）要加進 `make_vsix.py` 的 `FILES`；改了程式就重新打包、再安裝一次。
+- 打出來的 .vsix 不會被 commit（`.gitignore` 已經排除）。要上架 Marketplace 才需要官方的 `npx @vscode/vsce package`。
+
 ## 檔案
 
 | 檔案 | 用途 |
@@ -22,6 +33,7 @@
 | `package.json` | 擴充套件資訊、指令、右鍵選單、設定項（`ytp.serverUrl`） |
 | `extension.js` | 指令的實作；`api()` 是唯一和後端溝通的地方 |
 | `launch.json.example` | 按 F5 時的啟動設定（複製到 `.vscode/launch.json`） |
+| `make_vsix.py` | 打包成 .vsix（只用 Python 標準函式庫） |
 | `sample/` | 測試用的程式檔 |
 
 ## 延伸

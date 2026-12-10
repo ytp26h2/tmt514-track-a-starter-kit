@@ -35,6 +35,11 @@
           "default": true,
           "description": "找不到後端時，自動用 Python 啟動這個資料夾裡的 server.py"
         },
+        "nameRoast.envFile": {
+          "type": "string",
+          "default": "",
+          "description": "LLM 設定檔（starter kit 根目錄的 .env）的路徑。從 .vsix 安裝時才需要；留空會從目前開啟的資料夾往上找 starter kit，找不到就是 dry-run"
+        },
         "nameRoast.pythonCommand": {
           "type": "string",
           "default": "",

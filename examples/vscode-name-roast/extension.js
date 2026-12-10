@@ -8,6 +8,8 @@
 const vscode = require("vscode");
 const cp = require("child_process");
 const crypto = require("crypto");
+const fs = require("fs");
+const os = require("os");
 const path = require("path");
 
 let output; // 「輸出」面板的「函式命名銳評」頻道：後端的訊息會印在這裡
@@ -49,6 +51,29 @@ async function alive() {
   }
 }
 
+// 後端要讀哪一份 .env（LLM 設定與 API key）：
+//   1. 設定 nameRoast.envFile
+//   2. 在 starter kit 裡按 F5 跑：不用指定，server.py 會讀 starter kit 根目錄的 .env
+//   3. 從 .vsix 安裝：從目前開啟的資料夾往上找 starter kit（有 common/llm.py 的資料夾）的 .env
+// 都沒有就是 dry-run。
+function findEnvFile(context) {
+  const set = cfg().get("envFile");
+  if (set) return set.replace(/^~(?=$|[\\/])/, os.homedir());
+  if (fs.existsSync(path.join(context.extensionPath, "..", "..", "common", "llm.py"))) return "";
+  for (const folder of vscode.workspace.workspaceFolders || []) {
+    let dir = folder.uri.fsPath;
+    for (let i = 0; i < 6; i++) {
+      if (fs.existsSync(path.join(dir, "common", "llm.py"))) {
+        return fs.existsSync(path.join(dir, ".env")) ? path.join(dir, ".env") : "";
+      }
+      const up = path.dirname(dir);
+      if (up === dir) break;
+      dir = up;
+    }
+  }
+  return "";
+}
+
 // 後端沒開就幫忙開：python3 server.py（埠號跟著 nameRoast.serverUrl）
 async function ensureServer(context) {
   if (await alive()) return;
@@ -58,10 +83,18 @@ async function ensureServer(context) {
   if (!serverProc || serverProc.exitCode !== null) {
     const py = cfg().get("pythonCommand") || (process.platform === "win32" ? "py" : "python3");
     const port = new URL(serverUrl()).port || "8791";
+    const envFile = findEnvFile(context);
+    if (envFile && !fs.existsSync(envFile)) output.appendLine(`[注意] 找不到 nameRoast.envFile 指定的 ${envFile}，會用 dry-run`);
     output.appendLine(`[啟動後端] ${py} server.py（埠號 ${port}）`);
     serverProc = cp.spawn(py, ["server.py"], {
       cwd: context.extensionPath,
-      env: { ...process.env, ROAST_PORT: port, PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8" },
+      env: {
+        ...process.env,
+        ...(envFile ? { YTP_ENV_FILE: envFile } : {}),
+        ROAST_PORT: port,
+        PYTHONUNBUFFERED: "1",
+        PYTHONIOENCODING: "utf-8",
+      },
     });
     serverProc.stdout.on("data", (b) => output.append(b.toString()));
     serverProc.stderr.on("data", (b) => output.append(b.toString()));
