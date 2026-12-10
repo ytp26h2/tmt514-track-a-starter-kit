@@ -21,6 +21,8 @@ let last; // 最近一次銳評：{ uri, version, request, result, applied }
 let mark; // 被銳評的函式的底色
 
 const cfg = () => vscode.workspace.getConfiguration("nameRoast");
+// 被 kill 掉的行程 exitCode 是 null、signalCode 才有值，兩個都要看
+const running = (p) => Boolean(p && p.exitCode === null && p.signalCode === null);
 const serverUrl = () => cfg().get("serverUrl", "http://127.0.0.1:8791").replace(/\/$/, "");
 
 // ---------------------------------------------------------------------------
@@ -51,21 +53,21 @@ async function alive() {
   }
 }
 
-// 後端要讀哪一份 .env（LLM 設定與 API key）：
+// ---------------------------------------------------------------------------
+// LLM 設定（.env）：放在哪裡、怎麼建立、改了之後怎麼生效
+// ---------------------------------------------------------------------------
+// 後端讀哪一份 .env，依序找：
 //   1. 設定 nameRoast.envFile
-//   2. 在 starter kit 裡按 F5 跑：不用指定，server.py 會讀 starter kit 根目錄的 .env
-//   3. 從 .vsix 安裝：從目前開啟的資料夾往上找 starter kit（有 common/llm.py 的資料夾）的 .env
-// 都沒有就是 dry-run。
-function findEnvFile(context) {
-  const set = cfg().get("envFile");
-  if (set) return set.replace(/^~(?=$|[\\/])/, os.homedir());
-  if (fs.existsSync(path.join(context.extensionPath, "..", "..", "common", "llm.py"))) return "";
+//   2. starter kit 根目錄的 .env（在 starter kit 裡按 F5 跑，或用 VS Code 開著 starter kit 裡的資料夾）
+//   3. 只給這個擴充套件用的 .env（「設定 LLM」建立的，放在 VS Code 的使用者資料夾）
+// 都沒有就是 dry-run。金鑰只會出現在這個檔案裡；擴充套件只把「檔案在哪」告訴後端。
+function starterKitRoot(context) {
+  const dev = path.resolve(context.extensionPath, "..", "..");
+  if (fs.existsSync(path.join(dev, "common", "llm.py"))) return dev;
   for (const folder of vscode.workspace.workspaceFolders || []) {
     let dir = folder.uri.fsPath;
     for (let i = 0; i < 6; i++) {
-      if (fs.existsSync(path.join(dir, "common", "llm.py"))) {
-        return fs.existsSync(path.join(dir, ".env")) ? path.join(dir, ".env") : "";
-      }
+      if (fs.existsSync(path.join(dir, "common", "llm.py"))) return dir;
       const up = path.dirname(dir);
       if (up === dir) break;
       dir = up;
@@ -74,17 +76,149 @@ function findEnvFile(context) {
   return "";
 }
 
+const globalEnv = (context) => path.join(context.globalStorageUri.fsPath, ".env");
+const settingEnv = () => (cfg().get("envFile") || "").replace(/^~(?=$|[\\/])/, os.homedir());
+
+function findEnvFile(context) {
+  if (settingEnv()) return settingEnv();
+  const kit = starterKitRoot(context);
+  if (kit && fs.existsSync(path.join(kit, ".env"))) return path.join(kit, ".env");
+  if (fs.existsSync(globalEnv(context))) return globalEnv(context);
+  return "";
+}
+
+const PROVIDERS = [
+  { kind: "anthropic", label: "Anthropic（Claude）", detail: "要填 ANTHROPIC_API_KEY；模型可以留空，用預設的" },
+  { kind: "openai", label: "OpenAI", detail: "要填 OPENAI_API_KEY 和 LLM_MODEL" },
+  { kind: "compatible", label: "OpenAI 相容服務（例如本機的 Ollama）", detail: "要填 OPENAI_BASE_URL 和 LLM_MODEL；不需要金鑰的服務，金鑰可以留空" },
+];
+const FOCUS = { anthropic: "ANTHROPIC_API_KEY=", openai: "OPENAI_API_KEY=", compatible: "LLM_MODEL=" };
+
+// 新的 .env：在 starter kit 裡就從 .env.example 複製（server/app.py 也會用到其他欄位），否則用最小的範本
+function envTemplate(kind, kit) {
+  const head = "# 函式命名銳評建立的 LLM 設定檔。只放在你的電腦上：不要 commit、不要傳給別人。\n" +
+    "# 填好存檔，擴充套件會自動重新啟動後端並測試連線。\n\n";
+  const provider = kind === "anthropic" ? "anthropic" : "openai";
+  const example = kit ? path.join(kit, ".env.example") : "";
+  if (example && fs.existsSync(example)) {
+    let text = fs.readFileSync(example, "utf8").replace(/^LLM_PROVIDER=.*$/m, `LLM_PROVIDER=${provider}`);
+    if (kind === "compatible") text = text.replace(/^OPENAI_BASE_URL=.*$/m, "OPENAI_BASE_URL=http://localhost:11434/v1");
+    return head + text;
+  }
+  const lines = {
+    anthropic: ["# 用哪一家：anthropic", "LLM_PROVIDER=anthropic", "", "# 必填：Anthropic Console（https://console.anthropic.com）建立的 API key，貼在 = 後面",
+      "ANTHROPIC_API_KEY=", "", "# 選填：模型名稱，留空用預設的", "LLM_MODEL="],
+    openai: ["# 用哪一家：openai", "LLM_PROVIDER=openai", "", "# 必填：OpenAI Platform（https://platform.openai.com/api-keys）建立的 API key，貼在 = 後面",
+      "OPENAI_API_KEY=", "", "# 必填：你的帳號可以用的模型 ID", "LLM_MODEL="],
+    compatible: ["# OpenAI 相容服務也填 openai", "LLM_PROVIDER=openai", "", "# 必填：服務的網址（本機 Ollama 是 http://localhost:11434/v1）",
+      "OPENAI_BASE_URL=http://localhost:11434/v1", "", "# 必填：模型名稱（Ollama 用 ollama list 看得到的名字）", "LLM_MODEL=", "",
+      "# 服務需要金鑰才填；本機 Ollama 不用", "OPENAI_API_KEY="],
+  }[kind];
+  return head + lines.join("\n") + "\n\n# 單次呼叫等多久（秒）\nLLM_TIMEOUT=60\n";
+}
+
+async function openEnv(file, focus) {
+  const doc = await vscode.workspace.openTextDocument(file);
+  const ed = await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One, preview: false });
+  const lines = doc.getText().split(/\r?\n/);
+  const i = focus ? lines.findIndex((l) => l.startsWith(focus)) : -1;
+  if (i >= 0) {
+    const pos = new vscode.Position(i, lines[i].length);
+    ed.selection = new vscode.Selection(pos, pos);
+    ed.revealRange(new vscode.Range(pos, pos), vscode.TextEditorRevealType.InCenter);
+  }
+}
+
+// 指令：設定 LLM。已經有 .env 就打開它並說缺什麼；沒有就問「放哪裡」「用哪一家」，從範本建立
+async function setupLlm(context) {
+  const current = findEnvFile(context);
+  if (current && fs.existsSync(current)) {
+    await openEnv(current, null);
+    const { setup } = await checkLlm(context, false);
+    const msg = setup.ready ? `設定看起來齊了（${setup.provider} · ${setup.model}）。改完存檔，會自動重新啟動後端並測試連線。`
+      : `這份 .env 還缺：${setup.problems.join("；")}。填好存檔就會自動生效。`;
+    const pick = await vscode.window.showInformationMessage(msg, "測試連線", "換一份 .env…");
+    if (pick === "測試連線") await checkLlm(context, true);
+    if (pick === "換一份 .env…") await chooseExistingEnv(context);
+    return;
+  }
+  let file = settingEnv();
+  let kit = "";
+  if (!file) {
+    const root = starterKitRoot(context);
+    const places = [];
+    if (root) places.push({ label: "放在 starter kit 根目錄", description: path.join(root, ".env"), detail: "和 server/app.py 共用同一份設定（建議）", file: path.join(root, ".env"), kit: root });
+    places.push({ label: "選擇一份已經有的 .env…", detail: "例如你 starter kit 根目錄那份 .env", existing: true });
+    places.push({ label: "新建一份只給這個擴充套件用的 .env", description: globalEnv(context), detail: "放在 VS Code 的使用者資料夾，在哪個專案都能用", file: globalEnv(context) });
+    const place = await vscode.window.showQuickPick(places, { title: "函式命名銳評：設定 LLM（1/2）", placeHolder: "LLM 設定檔（.env）要放在哪裡？" });
+    if (!place) return;
+    if (place.existing) return chooseExistingEnv(context);
+    file = place.file;
+    kit = place.kit || "";
+  }
+  const provider = await vscode.window.showQuickPick(PROVIDERS, { title: "函式命名銳評：設定 LLM（2/2）", placeHolder: "要用哪一家的模型？" });
+  if (!provider) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, envTemplate(provider.kind, kit), { mode: 0o600, flag: "wx" }); // 不會蓋掉已經有的檔案
+  output.appendLine(`[設定檔] 建立了 ${file}`);
+  await openEnv(file, FOCUS[provider.kind]);
+  vscode.window.showInformationMessage("已經建立 .env，游標停在要填的那一行：把值貼在 = 後面，存檔後會自動重新啟動後端並測試連線。");
+}
+
+async function chooseExistingEnv(context) {
+  const uris = await vscode.window.showOpenDialog({ canSelectMany: false, openLabel: "使用這份 .env", title: "選擇 LLM 設定檔（.env）" });
+  if (!uris) return;
+  await cfg().update("envFile", uris[0].fsPath, vscode.ConfigurationTarget.Global); // 設定改了會自動重新啟動後端
+  await openEnv(uris[0].fsPath, null);
+}
+
+// 重新啟動後端，讓新的 .env 生效（只能重開擴充套件自己啟動的後端）
+async function restartServer(context, reason) {
+  if (running(serverProc)) {
+    output.appendLine(`[重新啟動後端] ${reason}`);
+    const exited = new Promise((r) => serverProc.once("exit", r));
+    serverProc.kill();
+    await Promise.race([exited, new Promise((r) => setTimeout(r, 3000))]);
+  } else if (await alive()) {
+    vscode.window.showWarningMessage("後端不是這個擴充套件啟動的，請自己重開它，新的設定才會生效。");
+    return false;
+  }
+  await ensureServer(context);
+  return true;
+}
+
+// 查目前的設定狀態；test 為 true 時真的呼叫一次 LLM。結果同步到面板和「開始使用」引導頁的勾選
+async function checkLlm(context, test) {
+  await ensureServer(context);
+  const setup = (await api("/api/health")).setup;
+  let result = null;
+  if (test && setup.ready) {
+    result = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: `測試連線：${setup.provider} · ${setup.model}…` },
+      () => api("/api/llm-test", {}, 90000));
+    if (result.ok) vscode.window.showInformationMessage(`✓ 已經接上 ${setup.provider} · ${setup.model}（${result.seconds} 秒）。再銳評一次就是真的銳評了。`);
+    else vscode.window.showErrorMessage(`連線測試失敗：${result.error}${result.hint ? `。${result.hint}` : ""}`);
+  } else if (test) {
+    const pick = await vscode.window.showWarningMessage(`還不能呼叫 LLM：${setup.problems.join("；")}`, "設定 LLM");
+    if (pick) await setupLlm(context);
+  }
+  await vscode.commands.executeCommand("setContext", "nameRoast.llmReady", setup.ready && (!result || result.ok));
+  tell({ type: "setup", setup, test: result });
+  return { setup, test: result };
+}
+
 // 後端沒開就幫忙開：python3 server.py（埠號跟著 nameRoast.serverUrl）
 async function ensureServer(context) {
   if (await alive()) return;
   const manual = `請在終端機執行：python3 ${path.join(context.extensionPath, "server.py")}`;
   if (!cfg().get("autoStartServer", true)) throw new Error(`連不到後端 ${serverUrl()}。${manual}`);
   let failed = false;
-  if (!serverProc || serverProc.exitCode !== null) {
+  if (!running(serverProc)) {
     const py = cfg().get("pythonCommand") || (process.platform === "win32" ? "py" : "python3");
     const port = new URL(serverUrl()).port || "8791";
     const envFile = findEnvFile(context);
     if (envFile && !fs.existsSync(envFile)) output.appendLine(`[注意] 找不到 nameRoast.envFile 指定的 ${envFile}，會用 dry-run`);
+    if (!envFile) output.appendLine("[注意] 還沒有 LLM 設定檔（.env），會用 dry-run；執行「函式命名銳評：設定 LLM」建立一份");
     output.appendLine(`[啟動後端] ${py} server.py（埠號 ${port}）`);
     serverProc = cp.spawn(py, ["server.py"], {
       cwd: context.extensionPath,
@@ -99,9 +233,9 @@ async function ensureServer(context) {
     serverProc.stdout.on("data", (b) => output.append(b.toString()));
     serverProc.stderr.on("data", (b) => output.append(b.toString()));
     serverProc.on("error", (e) => { failed = true; output.appendLine(`[後端無法啟動] ${e.message}`); });
-    serverProc.on("exit", (code) => output.appendLine(`[後端結束] exit code ${code}`));
+    serverProc.on("exit", (code, signal) => output.appendLine(`[後端結束] ${signal ? `已停止（${signal}）` : `exit code ${code}`}`));
   }
-  for (let i = 0; i < 40 && !failed && serverProc.exitCode === null; i++) {
+  for (let i = 0; i < 40 && !failed && running(serverProc); i++) {
     await new Promise((r) => setTimeout(r, 250));
     if (await alive()) return;
   }
@@ -158,6 +292,7 @@ async function runRoast(context) {
     const r = await api("/api/roast", last.request);
     Object.assign(last, { result: r, applied: false });
     highlight();
+    if (r.setup) await vscode.commands.executeCommand("setContext", "nameRoast.llmReady", r.setup.ready && !r.dry_run);
     post({ type: "result", result: r, fileName: last.request.fileName, stale: isStale() });
   } catch (e) {
     post({ type: "error", message: e.message });
@@ -266,9 +401,16 @@ async function onPanelMessage(m, context) {
         const reference = { score: last.result.data.score, actual: last.result.data.actual };
         const r = await api("/api/rate-name", { ...last.request, name: m.name, reference });
         tell({ type: "rated", name: m.name, result: r });
+        if (r.ok) await vscode.commands.executeCommand("setContext", "nameRoast.ratedOnce", true);
       } catch (e) {
         tell({ type: "rateError", name: m.name, message: e.message });
       }
+    } else if (m.type === "setupLlm") {
+      await setupLlm(context);
+    } else if (m.type === "testLlm") {
+      await checkLlm(context, true);
+    } else if (m.type === "walkthrough") {
+      await openWalkthrough(context);
     } else if (m.type === "setAnimations") {
       await cfg().update("animations", Boolean(m.on), vscode.ConfigurationTarget.Global);
     } else if (m.type === "apply") {
@@ -346,6 +488,19 @@ function wrap(fn, context) {
   };
 }
 
+// 指令：打開練習檔（開一份副本，不會改到擴充套件裡的原檔）
+async function openSample(context) {
+  const content = fs.readFileSync(path.join(context.extensionPath, "sample", "roast-me.cpp"), "utf8");
+  const doc = await vscode.workspace.openTextDocument({ language: "cpp", content });
+  await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.One });
+  vscode.window.showInformationMessage("這是練習檔的副本：在 solve 上按右鍵 →「銳評這個函式名稱」。");
+}
+
+// 指令：開始使用（VS Code「歡迎」頁裡的引導，定義在 package.json 的 walkthroughs）
+async function openWalkthrough(context) {
+  await vscode.commands.executeCommand("workbench.action.openWalkthrough", `${context.extension.id}#nameRoast.start`, false);
+}
+
 function activate(context) {
   output = vscode.window.createOutputChannel("函式命名銳評");
   mark = vscode.window.createTextEditorDecorationType({
@@ -357,15 +512,36 @@ function activate(context) {
     mark,
     vscode.commands.registerCommand("nameRoast.roast", wrap(roast, context)),
     vscode.commands.registerCommand("nameRoast.randomSubmission", wrap(randomSubmission, context)),
+    vscode.commands.registerCommand("nameRoast.setupLlm", wrap(setupLlm, context)),
+    vscode.commands.registerCommand("nameRoast.testLlm", wrap((c) => checkLlm(c, true), context)),
+    vscode.commands.registerCommand("nameRoast.openSample", wrap(openSample, context)),
+    vscode.commands.registerCommand("nameRoast.start", wrap(openWalkthrough, context)),
     vscode.window.onDidChangeVisibleTextEditors(() => last && last.result && !last.applied && panel && highlight()),
-    vscode.workspace.onDidChangeConfiguration((e) => {
+    vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration("nameRoast.animations")) tell({ type: "settings", settings: settings() });
+      if (e.affectsConfiguration("nameRoast.envFile")) {
+        try {
+          if (await restartServer(context, "換了 nameRoast.envFile")) await checkLlm(context, true);
+        } catch (err) {
+          vscode.window.showErrorMessage(`函式命名銳評：${err.message}`);
+        }
+      }
+    }),
+    // .env 存檔：重新啟動後端讓新設定生效，並測試一次連線
+    vscode.workspace.onDidSaveTextDocument(async (doc) => {
+      const env = findEnvFile(context);
+      if (!env || path.resolve(doc.fileName) !== path.resolve(env)) return;
+      try {
+        if (await restartServer(context, ".env 存檔了")) await checkLlm(context, true);
+      } catch (err) {
+        vscode.window.showErrorMessage(`函式命名銳評：${err.message}`);
+      }
     }),
   );
 }
 
 function deactivate() {
-  if (serverProc && serverProc.exitCode === null) serverProc.kill();
+  if (running(serverProc)) serverProc.kill();
 }
 
 module.exports = { activate, deactivate };

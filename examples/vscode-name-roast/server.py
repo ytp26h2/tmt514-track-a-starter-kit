@@ -25,6 +25,8 @@ API：
   POST /api/check-name          {name, original, taken, style, using_std}（roast 回傳的 naming）→ 能不能用（不呼叫 LLM）
   POST /api/rate-name           {document, selection, name, reference?: {score, actual}} → LLM 評使用者取的名字
   GET  /api/random-submission   從資料包抽一份含自訂函式的 C++ 提交（規範二）
+  POST /api/llm-test            真的呼叫一次 LLM，確認 .env 的金鑰、模型、網路都沒問題
+  （/api/health 的 setup 欄位：用哪一份 .env、缺哪些欄位；只回報有沒有填，不回傳金鑰）
 位置一律以 Python 字串的 code point 計算；擴充套件負責和 VS Code 的 UTF-16 位置互換。
 """
 from __future__ import annotations
@@ -33,6 +35,7 @@ import json
 import random
 import re
 import sys
+import time
 import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -398,7 +401,7 @@ def dry_run_example(original: str, taken: set[str], style: str, using_std: bool)
     while name_problem(name, original, taken, style, using_std):
         name, k = f"{base}{k}", k + 1
     return {"name": original, "score": 4,
-            "roast": "（dry-run 範例）還沒接上模型，這句是假的。在根目錄 .env 設定 LLM_PROVIDER 就能聽到真的銳評。",
+            "roast": "（dry-run 範例）還沒接上模型，這句是假的。按面板上的「設定 LLM」，就能聽到真的銳評。",
             "guess": f"（dry-run）只看簽名，讀的人會以為 {original} 在……",
             "actual": "（dry-run）讀完本體，它其實在……",
             "reasons": ["（dry-run）這裡會具體說明名字哪裡清楚、哪裡誤導"],
@@ -480,6 +483,8 @@ def roast(body: dict) -> dict:
     out["naming"] = {"original": name, "style": style, "using_std": using_std, "taken": sorted(taken)}
     out["problem"] = {"id": problem["id"], "title": problem["title"]} if problem else None
     out["model"] = llm.provider_info()["model"]
+    out["setup"] = setup_status()
+    out["hint"] = llm_hint(out["error"]) if not out["ok"] else ""
     return out
 
 
@@ -555,7 +560,66 @@ def rate_name(body: dict) -> dict:
                "good": "（dry-run）這裡會說這個名字做對了什麼", "tip": "（dry-run）這裡會說還能怎麼更好"}
     result = llm.call_json(RATE_SYSTEM, user, RATE_SCHEMA, example=example, extra_check=make_rate_check(mine, ctx["name"]),
                            max_tokens=2048, simulate=body.get("simulate", ""))
-    return {**result.to_dict(), "mine": mine, "original": ctx["name"]}
+    out = result.to_dict()
+    return {**out, "mine": mine, "original": ctx["name"], "hint": llm_hint(out["error"]) if not out["ok"] else ""}
+
+
+# ---------------------------------------------------------------------------
+# LLM 設定：用哪一份 .env、缺哪些欄位、連不連得上（只回報有沒有填，不回傳金鑰本身）
+# ---------------------------------------------------------------------------
+def setup_status() -> dict:
+    provider = config.get("LLM_PROVIDER").strip().lower()
+    problems = []
+    if provider in ("", "dry-run"):
+        problems.append("LLM_PROVIDER 還沒設定：要填 anthropic 或 openai（現在是 dry-run，只會回範例資料）")
+    elif provider not in ("anthropic", "openai"):
+        problems.append(f"LLM_PROVIDER={provider} 看不懂：只能填 anthropic、openai 或 dry-run")
+    elif provider == "anthropic":
+        if not config.get("ANTHROPIC_API_KEY"):
+            problems.append("缺少 ANTHROPIC_API_KEY")
+    else:
+        if not config.get("LLM_MODEL"):
+            problems.append("缺少 LLM_MODEL：用 openai 時必填，填你的帳號可以用的模型 ID")
+        if not config.get("OPENAI_API_KEY") and "api.openai.com" in config.get("OPENAI_BASE_URL", "https://api.openai.com/v1"):
+            problems.append("缺少 OPENAI_API_KEY")
+    info = llm.provider_info()
+    return {"env_file": str(config.ENV_FILE), "env_exists": config.ENV_FILE.is_file(), "provider": provider or "dry-run",
+            "model": info["model"], "ready": not problems, "problems": problems,
+            "filled": {k: bool(config.get(k)) for k in ("LLM_PROVIDER", "LLM_MODEL", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
+                                                         "OPENAI_BASE_URL")}}
+
+
+def llm_hint(error: str) -> str:
+    """把 LLM 呼叫的錯誤翻成「該去改哪裡」。"""
+    e = (error or "").lower()
+    if not e or "模擬" in e:
+        return ""
+    if "沒有設定" in e or "請設定" in e:
+        return "在 .env 補上缺少的欄位，存檔後會自動重新啟動後端"
+    if "401" in e or "api key" in e or "api_key" in e or "authentication" in e:
+        return "API key 不對：確認有沒有貼完整、前後有沒有多的空白"
+    if re.search(r"\b40[34]\b", e) or "model" in e:
+        return "模型名稱或權限不對：檢查 LLM_MODEL，以及帳號能不能用這個模型"
+    if "429" in e:
+        return "額度不足或呼叫太頻繁：檢查帳號額度，或稍後再試"
+    if "連不到" in e or "逾時" in e or "timed out" in e:
+        return "連不到服務：檢查網路、OPENAI_BASE_URL，或把 .env 的 LLM_TIMEOUT 調大"
+    return ""
+
+
+def llm_test(_body: dict) -> dict:
+    """真的呼叫一次 LLM（很短），確認金鑰、模型、網路都沒問題。"""
+    status = setup_status()
+    if not status["ready"]:
+        return {"ok": False, "error": "；".join(status["problems"]), "hint": "", "setup": status}
+    t0 = time.perf_counter()
+    try:
+        reply = llm.chat("這是連線測試。只回覆 OK。", [{"role": "user", "content": "ping"}], max_tokens=256,
+                         timeout=min(llm.TIMEOUT, 60))
+    except llm.LLMError as e:
+        return {"ok": False, "error": str(e), "hint": llm_hint(str(e)), "setup": status}
+    return {"ok": True, "reply": reply.strip()[:80], "seconds": round(time.perf_counter() - t0, 2),
+            "provider": status["provider"], "model": status["model"], "setup": status}
 
 
 # ---------------------------------------------------------------------------
@@ -655,7 +719,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/api/health":
             return self._handle(lambda: {"ok": True, "service": "name-roast", **llm.provider_info(),
                                          "env_file": str(config.ENV_FILE) if config.ENV_FILE.is_file() else None,
-                                         "datapack": DATA.summary()})
+                                         "setup": setup_status(), "datapack": DATA.summary()})
         if url.path == "/api/random-submission":
             return self._handle(lambda: random_submission(int(q["seed"]) if q.get("seed", "").isdigit() else None))
         self._send(404, {"error": f"沒有這個 API：GET {url.path}（這是函式命名銳評的後端，給 VS Code 擴充套件用）"})
@@ -670,7 +734,7 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except (ValueError, json.JSONDecodeError):
             return self._send(400, {"error": "body 不是合法的 JSON"})
-        routes = {"/api/roast": roast, "/api/check-name": check_name, "/api/rate-name": rate_name}
+        routes = {"/api/roast": roast, "/api/check-name": check_name, "/api/rate-name": rate_name, "/api/llm-test": llm_test}
         fn = routes.get(urlparse(self.path).path)
         if fn:
             return self._handle(lambda: fn(body))

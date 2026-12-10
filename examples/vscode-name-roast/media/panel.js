@@ -119,16 +119,59 @@
     });
   }
 
-  function error(message, log) {
+  function error(message, log, extra = {}) {
     view = null;
     const noServer = /連不到後端|後端沒有啟動/.test(message);
-    render(header(),
+    const setup = extra.setup && (extra.callFailed || !extra.setup.ready) ? setupCard(extra.setup) : "";
+    render(header(), setup,
       h("section", { class: "card error" },
-        h("h2", {}, "沒拿到銳評"),
+        h("h2", {}, extra.title || "沒拿到銳評"),
         h("p", {}, message),
+        extra.hint && h("p", { class: "hint" }, `👉 ${extra.hint}`),
         noServer && h("p", { class: "muted" }, "後端由擴充套件自動啟動；失敗的原因會印在「輸出」面板的「函式命名銳評」頻道。"),
         checkLog(log),
         h("div", { class: "actions" }, h("button", { onclick: () => send("retry") }, "再試一次"))));
+  }
+
+  // ---------------------------------------------------------------------------
+  // 接上 LLM：告訴使用者用的是哪一份 .env、還缺哪些欄位，按鈕直接帶去設定
+  // ---------------------------------------------------------------------------
+  let setupEl = null;
+  const FIELDS = [
+    ["LLM_PROVIDER", "一定要填：anthropic 或 openai（OpenAI 相容服務也填 openai）"],
+    ["ANTHROPIC_API_KEY", "用 anthropic 時必填"],
+    ["OPENAI_API_KEY", "用 openai 時必填；本機的 Ollama 不用"],
+    ["LLM_MODEL", "用 openai 時必填；anthropic 可以留空，用預設的模型"],
+    ["OPENAI_BASE_URL", "不是 OpenAI 官方服務才填，例如 http://localhost:11434/v1"],
+  ];
+
+  function setupCard(s, test) {
+    const connected = Boolean(test && test.ok);
+    const title = connected ? "✓ 已經接上 LLM" : s.ready ? "LLM 設定看起來齊了" : "還沒接上 LLM：現在顯示的是範例（dry-run）";
+    setupEl = h("section", { class: `setup${connected ? " done" : ""}` },
+      h("h2", {}, title),
+      h("p", { class: "muted" }, "設定檔：", s.env_exists ? h("code", {}, s.env_file) : "還沒有 .env"),
+      s.problems.length > 0 && h("ul", { class: "problems" }, s.problems.map((x) => h("li", {}, x))),
+      test && (connected
+        ? h("p", { class: "ok" }, `連線成功：${test.provider} · ${test.model}（${test.seconds} 秒）。按「再銳評一次」就是真的銳評。`)
+        : h("p", { class: "bad" }, `連線失敗：${test.error}`, test.hint && h("br"), test.hint && `👉 ${test.hint}`)),
+      h("div", { class: "actions" },
+        h("button", { onclick: () => send("setupLlm") }, s.env_exists ? "打開 .env" : "設定 LLM…"),
+        s.ready && h("button", { class: "secondary", onclick: () => send("testLlm") }, "測試連線"),
+        connected && h("button", { class: "secondary", onclick: () => send("retry") }, "再銳評一次"),
+        h("button", { class: "link", onclick: () => send("walkthrough") }, "使用引導")),
+      h("details", { class: "fields", open: !s.env_exists },
+        h("summary", {}, ".env 要填哪些欄位？"),
+        h("table", {}, h("tbody", {}, FIELDS.map(([k, v]) => h("tr", {},
+          h("td", {}, h("code", {}, k), s.filled && s.filled[k] && h("span", { class: "ok", title: "已經填了" }, " ✓")),
+          h("td", {}, v))))),
+        h("p", { class: "muted" }, "一行一個「欄位=值」，# 開頭是註解。存檔後會自動重新啟動後端並測試連線。")));
+    return setupEl;
+  }
+
+  function onSetup(msg) {
+    if (!setupEl || !setupEl.isConnected) return;
+    setupEl.replaceWith(setupCard(msg.setup, msg.test));
   }
 
   // ---------------------------------------------------------------------------
@@ -136,12 +179,16 @@
   // ---------------------------------------------------------------------------
   function result(msg) {
     const r = msg.result;
-    if (!r.ok) return error(`AI 的回答沒有通過程式檢查：${r.error}`, r.log);
+    if (!r.ok) {
+      const callFailed = /LLM API 錯誤|連不到 LLM|沒有設定|請設定|逾時/.test(r.error);
+      return error(callFailed ? r.error : `AI 的回答沒有通過程式檢查：${r.error}`, r.log,
+        { setup: r.setup, hint: r.hint, callFailed, title: callFailed ? "呼叫 LLM 失敗" : "沒拿到銳評" });
+    }
     const d = r.data;
     const t = r.target;
     const tr = tier(d.score);
     const badge = r.dry_run
-      ? h("span", { class: "badge warn", title: "還沒設定 LLM，顯示的是範例資料。在 starter kit 根目錄的 .env 設定；從 .vsix 安裝的話，用設定 nameRoast.envFile 指到那份 .env" }, "dry-run 範例")
+      ? h("span", { class: "badge warn", title: "還沒接上 LLM，顯示的是範例資料；設定方法在下方" }, "dry-run 範例")
       : h("span", { class: "badge" }, r.model || "LLM");
     const els = {};
     els.target = h("section", { class: "target" },
@@ -166,7 +213,9 @@
       h("div", { class: "actions" }, h("button", { class: "secondary", onclick: () => send("retry") }, "再銳評一次")),
       checkLog(r.log, r.attempts, r.seconds),
     ].filter(Boolean);
-    render(header(badge), els.target, els.score, els.roast, ...els.rest);
+    setupEl = null;
+    const setup = r.setup && (r.dry_run || !r.setup.ready) ? setupCard(r.setup) : "";
+    render(header(badge), setup, els.target, els.score, els.roast, ...els.rest);
     view = { msg, els, applied: msg.applied || null, mine: { phase: "guess", draft: "", seq: 0, tries: [] } };
     renderMine();
     if (animOn()) playIntro(els, d, tr);
@@ -659,6 +708,7 @@
     else if (m.type === "rated") onRated(m);
     else if (m.type === "rateError") onRateError(m);
     else if (m.type === "applied") onApplied(m);
+    else if (m.type === "setup") onSetup(m);
   });
 
   // 開場動畫播放中：點一下畫面（動畫開關除外）或按任一鍵就直接看結果

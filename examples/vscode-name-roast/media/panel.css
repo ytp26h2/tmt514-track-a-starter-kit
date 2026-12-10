@@ -132,6 +132,30 @@ details.log summary { cursor: pointer; }
   background: var(--vscode-inputValidation-errorBackground, rgba(255, 0, 0, 0.06));
 }
 
+/* 接上 LLM */
+.setup {
+  margin: 0 0 14px; padding: 10px 14px 12px; border-radius: 6px;
+  border: 1px solid var(--vscode-inputValidation-warningBorder, #b89500);
+  background: color-mix(in srgb, var(--vscode-inputValidation-warningBackground, #352a05) 55%, transparent);
+}
+.setup.done {
+  border-color: var(--vscode-charts-green, #57ab5a);
+  background: color-mix(in srgb, var(--vscode-charts-green, #57ab5a) 12%, transparent);
+}
+.setup h2 { margin: 2px 0 4px; }
+.setup .problems { margin: 4px 0 6px; }
+.setup .actions { margin-top: 10px; }
+.bad { color: var(--vscode-errorForeground); }
+.hint { font-weight: 600; }
+details.fields { margin-top: 10px; }
+details.fields summary { cursor: pointer; }
+details.fields table { border-collapse: collapse; margin: 6px 0 4px; font-size: 0.92em; }
+details.fields td {
+  padding: 4px 12px 4px 0; vertical-align: top;
+  border-bottom: 1px solid var(--vscode-widget-border, rgba(128, 128, 128, 0.25));
+}
+details.fields td:first-child { white-space: nowrap; }
+
 /* 等待中 */
 .loading { padding: 40px 0; text-align: center; }
 .quip { font-weight: 600; }

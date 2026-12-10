@@ -65,8 +65,40 @@ AI 的建議先不給看。在「換你取名」打一個你覺得更好的名�
 
 練習檔裡還有 `check`、`isPrime`、`f`、`gcd`、`go`，名字取得有好有壞，每個都評一次看看。
 
-> **沒有 API key 也能跑完整個流程**，只是面板顯示的是 dry-run 範例。
-> 要真的銳評：照根目錄 README 的「接上 LLM」設定 starter kit 根目錄的 `.env`，再回到原本的 VS Code 視窗按 Ctrl+Shift+F5（macOS：Cmd+Shift+F5）重新啟動擴充套件，後端會跟著重開。
+> **沒有 API key 也能跑完整個流程**，只是面板顯示的是 dry-run 範例。要真的銳評，見下一節「接上 LLM」。
+
+## 接上 LLM：.env 放哪裡、要填什麼
+
+LLM 的設定和 API key 放在一個叫 `.env` 的純文字檔，一行一個 `欄位=值`，`#` 開頭是註解。
+
+**最快的做法**：面板上方的黃色卡片按「設定 LLM…」，或按 Ctrl+Shift+P（macOS：Cmd+Shift+P）執行「YTP: 函式命名銳評：設定 LLM（.env）」：
+
+1. 選 .env 要放哪裡：starter kit 根目錄（和 `server/app.py` 共用）、選一份已經有的 .env，或新建一份只給這個擴充套件用的。
+2. 選用哪一家：Anthropic、OpenAI，或 OpenAI 相容服務（例如本機的 Ollama）。
+3. 擴充套件從範本建立 .env 並打開它，游標停在要填的那一行。貼上 API key、存檔。
+4. 存檔後，擴充套件會自動重新啟動後端並測試連線，成功就會跳出「✓ 已經接上」。不用重新載入視窗。
+
+要填的欄位（只填你用的那一家）：
+
+| 欄位 | 什麼時候要填 |
+|---|---|
+| `LLM_PROVIDER` | 一定要填：`anthropic` 或 `openai`（OpenAI 相容服務也填 `openai`） |
+| `ANTHROPIC_API_KEY` | 用 `anthropic` 時必填 |
+| `OPENAI_API_KEY` | 用 `openai` 時必填；本機的 Ollama 不用 |
+| `LLM_MODEL` | 用 `openai` 時必填；`anthropic` 可以留空，用預設的模型 |
+| `OPENAI_BASE_URL` | 不是 OpenAI 官方服務才填，例如 `http://localhost:11434/v1` |
+| `LLM_TIMEOUT` | 選填：單次呼叫等多久（秒），預設 60 |
+
+擴充套件依序找這三個地方，用找到的第一份：
+
+1. 設定 `nameRoast.envFile` 指定的檔案
+2. starter kit 根目錄的 `.env`（在 starter kit 裡按 F5，或用 VS Code 開著 starter kit 裡的資料夾）
+3. 「設定 LLM」建立的擴充套件專用 `.env`（放在 VS Code 的使用者資料夾，在哪個專案都能用）
+
+面板的黃色卡片會寫出目前用的是哪一份 .env、還缺哪些欄位；「測試連線」會真的呼叫一次 LLM（很短），失敗時會說該改哪裡（金鑰、模型名稱、額度或網路）。
+後端只回報欄位有沒有填，不會把金鑰傳出來。在 macOS、Linux 上，擴充套件建立的 .env 只有你自己的帳號能讀；starter kit 的 `.gitignore` 也已經排除 `.env`。
+
+第一次使用，也可以執行「YTP: 函式命名銳評：開始使用」，在 VS Code 的「歡迎」頁跟著引導走一遍。
 
 ## 打包成 .vsix，裝進平常用的 VS Code
 
@@ -74,15 +106,16 @@ AI 的建議先不給看。在「換你取名」打一個你覺得更好的名�
 
 ```bash
 python3 examples/vscode-name-roast/make_vsix.py
-# → examples/vscode-name-roast/ytp-name-roast-0.1.0.vsix
+# → examples/vscode-name-roast/ytp-name-roast-0.2.0.vsix
 ```
 
-安裝：在 VS Code 的「擴充功能」面板按右上角「⋯」→「從 VSIX 安裝…」選這個檔案，或執行 `code --install-extension examples/vscode-name-roast/ytp-name-roast-0.1.0.vsix`。
+安裝：在 VS Code 的「擴充功能」面板按右上角「⋯」→「從 VSIX 安裝…」選這個檔案，或執行 `code --install-extension examples/vscode-name-roast/ytp-name-roast-0.2.0.vsix`。
 要移除，就在「擴充功能」面板找到「YTP 範例：函式命名銳評」解除安裝。
 
 - 打包只用 Python 標準函式庫，不需要 npm 或 vsce。.vsix 其實是一個 zip，裡面放了什麼寫在 `make_vsix.py` 的開頭。
 - 裝好之後，擴充套件會被複製到 VS Code 自己的資料夾，碰不到 starter kit 的檔案，所以後端（`server.py` 和 `common/` 的三個檔案）和 10 題的小資料包會一起打包進去。電腦上還是要有 Python 3.10 以上。
-- **API key 不會被打包。** 用 VS Code 開啟 starter kit 資料夾時，會自動讀根目錄的 `.env`；在其他資料夾使用時，在設定 `nameRoast.envFile` 填那份 `.env` 的路徑。都沒有就是 dry-run。
+- **API key 不會被打包。** 裝好之後執行「設定 LLM」：選 starter kit 根目錄那份 `.env`，或新建一份擴充套件專用的（見上一節）。用 VS Code 開著 starter kit 資料夾時，會自動找到根目錄的 `.env`。
+- 裝好之後，VS Code 的「歡迎」頁會多一個「函式命名銳評：開始使用」引導，也可以用指令「YTP: 函式命名銳評：開始使用」打開。
 - 改了程式要重新打包、重新安裝。`.gitignore` 已經排除 `*.vsix`，打出來的檔案不會被 commit。
 
 ## 換一份程式碼：從資料包抽一份
@@ -124,7 +157,7 @@ python3 examples/vscode-name-roast/make_vsix.py
 |---|---|---|
 | `nameRoast.serverUrl` | `http://127.0.0.1:8791` | 後端網址；自動啟動時，埠號也跟著它 |
 | `nameRoast.autoStartServer` | `true` | 找不到後端時自動啟動 `server.py` |
-| `nameRoast.envFile` | 空白 | LLM 設定檔（starter kit 根目錄的 `.env`）的路徑；從 .vsix 安裝、又不是在 starter kit 資料夾裡用時才需要 |
+| `nameRoast.envFile` | 空白 | LLM 設定檔（`.env`）的路徑；留空時依序找 starter kit 根目錄的 `.env`、「設定 LLM」建立的擴充套件專用 `.env` |
 | `nameRoast.pythonCommand` | 空白（Windows 用 `py`，其他系統用 `python3`） | 啟動後端用的 Python 指令 |
 | `nameRoast.animations` | `true` | 分數揭曉的拉霸、彩帶、火焰、震動等動畫；面板右上角也能切換。沒有特別設定時，系統開了「減少動態效果」就預設關閉 |
 | `nameRoast.simulate` | 空白 | 練習出錯處理：`bad_json`、`timeout` |
@@ -139,6 +172,7 @@ python3 examples/vscode-name-roast/make_vsix.py
 | `package.json` | 擴充套件資訊：指令、右鍵選單、設定項 |
 | `extension.js` | 指令、自動啟動後端、Webview 面板、套用改名；`api()` 是唯一和後端溝通的地方 |
 | `media/panel.js`、`media/panel.css` | 面板畫面與動畫（粒子特效是一張播完就拿掉的 canvas）；LLM 的輸出一律用 `textContent` 放進畫面，不用 `innerHTML` |
+| `media/walkthrough/` | 「開始使用」引導頁的說明（引導頁的步驟寫在 `package.json` 的 `walkthroughs`） |
 | `server.py` | 本機後端：找函式、呼叫 LLM、檢查輸出、從資料包抽提交 |
 | `sample/roast-me.cpp` | 練習檔：六個名字取得有好有壞的函式 |
 | `make_vsix.py` | 打包成 .vsix（只用 Python 標準函式庫） |
@@ -152,7 +186,8 @@ python3 examples/vscode-name-roast/make_vsix.py
 - **右鍵選單沒有「銳評這個函式名稱」**：確認是在「擴充套件開發主機」視窗，而且右下角的語言是 C++。
 - **面板顯示「後端沒有啟動成功」**：看「輸出」面板的「函式命名銳評」頻道。常見原因是 Python 指令不一樣（改 `nameRoast.pythonCommand`）或埠號被占用。
 - **面板顯示「找不到函式」**：游標要放在函式裡或函式名稱上。巨集包起來的區塊（例如 `rep(i, n) { ... }`）和匿名 lambda 不算函式。
-- **改了 `.env` 沒有生效**：回到原本的 VS Code 視窗按 Ctrl+Shift+F5（macOS：Cmd+Shift+F5）重新啟動，後端會跟著重開。後端是自己手動開的話，要自己重開。
+- **面板一直顯示 dry-run**：看面板上方黃色卡片寫的「設定檔」和「還缺」。卡片寫「還沒有 .env」，就按「設定 LLM…」。
+- **改了 `.env` 沒有生效**：擴充套件只在它正在用的那份 .env 存檔時自動重開後端（是哪一份，看黃色卡片或「輸出」面板）。後端是自己手動開的話，要自己重開。
 - **動畫太吵、或電腦跑不動**：取消勾選面板右上角的「動畫」，之後都不會播。
 - **改名改到不該改的地方**：套用只看名字，不分作用域（具名 lambda 例外，只改它所在的區塊）。按 Ctrl+Z（macOS：Cmd+Z）復原即可。
 

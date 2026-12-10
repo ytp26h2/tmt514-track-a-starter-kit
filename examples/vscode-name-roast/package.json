@@ -2,7 +2,7 @@
   "name": "ytp-name-roast",
   "displayName": "YTP 範例：函式命名銳評",
   "description": "在 C++ 裡選一個函式，旁邊開出面板，請 LLM 銳評這個函式名稱取得好不好、為什麼、有沒有更好的名字。",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "ytp-hackathon",
   "license": "MIT",
   "engines": { "vscode": "^1.85.0" },
@@ -12,7 +12,11 @@
   "contributes": {
     "commands": [
       { "command": "nameRoast.roast", "title": "銳評這個函式名稱", "category": "YTP" },
-      { "command": "nameRoast.randomSubmission", "title": "從資料包抽一份 C++ 提交來銳評", "category": "YTP" }
+      { "command": "nameRoast.randomSubmission", "title": "從資料包抽一份 C++ 提交來銳評", "category": "YTP" },
+      { "command": "nameRoast.setupLlm", "title": "函式命名銳評：設定 LLM（.env）", "category": "YTP" },
+      { "command": "nameRoast.testLlm", "title": "函式命名銳評：測試 LLM 連線", "category": "YTP" },
+      { "command": "nameRoast.openSample", "title": "函式命名銳評：打開練習檔", "category": "YTP" },
+      { "command": "nameRoast.start", "title": "函式命名銳評：開始使用", "category": "YTP" }
     ],
     "menus": {
       "editor/context": [
@@ -22,6 +26,43 @@
         { "command": "nameRoast.roast", "when": "editorLangId == cpp || editorLangId == c" }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "nameRoast.start",
+        "title": "函式命名銳評：開始使用",
+        "description": "接上 LLM，在 C++ 的函式名稱上按右鍵，看 AI 銳評，再換你取名。",
+        "steps": [
+          {
+            "id": "llm",
+            "title": "接上 LLM（建立 .env）",
+            "description": "LLM 的設定和 API key 放在一個叫 .env 的文字檔。跟著精靈選「放哪裡」和「用哪一家」，它會從範本建立 .env，游標停在要填的那一行。\n存檔後會自動重新啟動後端並測試連線；還沒設定時也能用，只是內容是範例（dry-run）。\n[設定 LLM](command:nameRoast.setupLlm)\n[測試連線](command:nameRoast.testLlm)",
+            "media": { "markdown": "media/walkthrough/llm.md" },
+            "completionEvents": ["onContext:nameRoast.llmReady"]
+          },
+          {
+            "id": "roast",
+            "title": "在函式名稱上按右鍵",
+            "description": "打開一個 C++ 檔案，在函式名稱上按右鍵 →「銳評這個函式名稱」。整段選取、或把游標放在函式裡面也可以。\n[打開練習檔](command:nameRoast.openSample)",
+            "media": { "image": "doc/step-2-right-click.svg", "altText": "在函式名稱上按右鍵，選「銳評這個函式名稱」" },
+            "completionEvents": ["onCommand:nameRoast.roast"]
+          },
+          {
+            "id": "rename",
+            "title": "換你取名，再對答案",
+            "description": "看完銳評，先在「換你取名」打一個你覺得更好的名字：程式邊打字邊檢查，送出後 AI 用同一把尺打分，再對照它的建議，一鍵改名（可以復原）。",
+            "media": { "image": "doc/step-4-rename.svg", "altText": "換你取名：程式即時檢查，AI 替你的名字打分" },
+            "completionEvents": ["onContext:nameRoast.ratedOnce"]
+          },
+          {
+            "id": "datapack",
+            "title": "換一份真實的程式碼",
+            "description": "從資料包抽一份 Codeforces 的 C++ 提交，已經幫你選好一個函式，按右鍵就能銳評。\n[從資料包抽一份](command:nameRoast.randomSubmission)",
+            "media": { "image": "doc/step-3-panel.svg", "altText": "右邊開出面板，看銳評" },
+            "completionEvents": ["onCommand:nameRoast.randomSubmission"]
+          }
+        ]
+      }
+    ],
     "configuration": {
       "title": "函式命名銳評",
       "properties": {
@@ -38,7 +79,7 @@
         "nameRoast.envFile": {
           "type": "string",
           "default": "",
-          "description": "LLM 設定檔（starter kit 根目錄的 .env）的路徑。從 .vsix 安裝時才需要；留空會從目前開啟的資料夾往上找 starter kit，找不到就是 dry-run"
+          "description": "LLM 設定檔（.env）的路徑。留空時依序找：starter kit 根目錄的 .env、「設定 LLM」建立的擴充套件專用 .env；都沒有就是 dry-run"
         },
         "nameRoast.pythonCommand": {
           "type": "string",

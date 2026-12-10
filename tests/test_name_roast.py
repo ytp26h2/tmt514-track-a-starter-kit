@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -216,6 +217,53 @@ class RoastApiTest(unittest.TestCase):
         self.assertTrue(s["code"][f["start"]:f["end"]].endswith("}"))
 
 
+class SetupTest(unittest.TestCase):
+    """使用者引導：告訴使用者 .env 缺哪些欄位、測試連線、把錯誤翻成該改哪裡。"""
+
+    def status(self, **env):
+        keys = ("LLM_PROVIDER", "LLM_MODEL", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENAI_BASE_URL")
+        with mock.patch.dict(os.environ, {k: env.get(k, "") for k in keys}):
+            return nr.setup_status()
+
+    def test_problems(self):
+        self.assertIn("LLM_PROVIDER 還沒設定", self.status()["problems"][0])
+        self.assertIn("看不懂", self.status(LLM_PROVIDER="claude")["problems"][0])
+        self.assertEqual(self.status(LLM_PROVIDER="anthropic")["problems"], ["缺少 ANTHROPIC_API_KEY"])
+        self.assertTrue(self.status(LLM_PROVIDER="anthropic", ANTHROPIC_API_KEY="sk-test")["ready"])
+        openai = self.status(LLM_PROVIDER="openai", OPENAI_API_KEY="sk-test")
+        self.assertEqual(len(openai["problems"]), 1)
+        self.assertIn("LLM_MODEL", openai["problems"][0])
+        local = self.status(LLM_PROVIDER="openai", LLM_MODEL="llama3", OPENAI_BASE_URL="http://localhost:11434/v1")
+        self.assertTrue(local["ready"])  # 本機 Ollama 不需要金鑰
+        filled = self.status(LLM_PROVIDER="anthropic", ANTHROPIC_API_KEY="sk-secret")
+        self.assertNotIn("sk-secret", json.dumps(filled))  # 不會把金鑰傳出去
+        self.assertTrue(filled["filled"]["ANTHROPIC_API_KEY"])
+
+    def test_llm_test_and_hints(self):
+        with mock.patch.dict(os.environ, {"LLM_PROVIDER": "dry-run"}):
+            r = nr.llm_test({})
+        self.assertFalse(r["ok"])
+        self.assertIn("LLM_PROVIDER", r["error"])
+        env = {"LLM_PROVIDER": "openai", "LLM_MODEL": "m", "OPENAI_API_KEY": "k", "OPENAI_BASE_URL": ""}
+        with mock.patch.dict(os.environ, env), mock.patch.object(nr.llm, "chat", return_value="OK"):
+            self.assertTrue(nr.llm_test({})["ok"])
+        err = nr.llm.LLMError("LLM API 錯誤 401：Incorrect API key provided")
+        with mock.patch.dict(os.environ, env), mock.patch.object(nr.llm, "chat", side_effect=err):
+            r = nr.llm_test({})
+        self.assertFalse(r["ok"])
+        self.assertIn("API key 不對", r["hint"])
+        self.assertIn("模型名稱", nr.llm_hint("LLM API 錯誤 404：The model `x` does not exist"))
+        self.assertIn("額度", nr.llm_hint("LLM API 錯誤 429：rate limit"))
+        self.assertIn("補上", nr.llm_hint("沒有設定 ANTHROPIC_API_KEY"))
+        self.assertEqual(nr.llm_hint("（模擬）LLM 呼叫逾時"), "")
+
+    def test_roast_reports_setup(self):
+        at = SAMPLE.index("solve(a)")
+        r = nr.roast({"document": SAMPLE, "selection": [at, at]})
+        self.assertFalse(r["setup"]["ready"])  # 測試時是 dry-run
+        self.assertIn("LLM_PROVIDER", r["setup"]["problems"][0])
+
+
 class VsixTest(unittest.TestCase):
     """make_vsix.py 打出來的 .vsix：格式正確，而且裝好之後（離開 starter kit）後端照樣能跑。"""
 
@@ -235,6 +283,13 @@ class VsixTest(unittest.TestCase):
                 ns = "{http://schemas.microsoft.com/developer/vsx-schema/2011}"
                 ident = ET.fromstring(z.read("extension.vsixmanifest")).find(f".//{ns}Identity")
                 pkg = json.loads(z.read("extension/package.json"))
+                self.assertIn("extension/sample/roast-me.cpp", names)  # 「打開練習檔」
+                for walk in pkg["contributes"]["walkthroughs"]:  # 「開始使用」引導頁用到的檔案都有打包
+                    for step in walk["steps"]:
+                        media = step["media"].get("image") or step["media"].get("markdown")
+                        self.assertIn(f"extension/{media}", names, step["id"])
+                        for link in re.findall(r"command:([\w.]+)", step["description"]):
+                            self.assertIn(link, {c["command"] for c in pkg["contributes"]["commands"]})
                 self.assertEqual((ident.get("Id"), ident.get("Version"), ident.get("Publisher")),
                                  (pkg["name"], pkg["version"], pkg["publisher"]))
                 types = z.read("[Content_Types].xml").decode()
