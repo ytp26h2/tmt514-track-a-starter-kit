@@ -2,7 +2,7 @@
 
 7 場 ICPC 規則的團體賽，裡面有 795 支真實隊伍的最終排名，以及每一筆比賽中提交的時間與結果。用來做「一場比賽、一支隊伍、每題什麼時候交、錯幾次」這類功能，例如時間軸重播、賽後檢討、卡關分析。
 
-這份和 `cf1000-v0.1` 是**分開的兩份資料**：題目不重疊，也**沒有程式碼與測資**。7 場的 92 題都附了題敘（`problems.jsonl`）：NCPC 取自 Kattis 的題目頁面，台中區域賽取自主辦方提供的題本，其餘五場取自官方公布的題本 PDF。
+這份和 `cf1000-v0.1` 是**分開的兩份資料**：題目不重疊，也**沒有程式碼與測資**。7 場的 92 題都附了題敘（`problems.jsonl`）：NCPC 取自 Kattis 的題目頁面，其餘六場取自官方公布的題本 PDF。
 
 ```
 team-contests-v0.1/
@@ -25,7 +25,7 @@ subs = [json.loads(line) for line in open("team-contests-v0.1/contest_submission
 
 | ID | 比賽 | 隊伍 | 提交 | 題數 | 題敘 | 官方題本 |
 |---|---|---|---|---|---|---|
-| `CF2172` | 2025 ICPC 亞洲台中區域賽（線上鏡像） | 215 | 2583 | 14 | ✓ | [Codeforces](https://codeforces.com/contest/2172)（官網未公開題本） |
+| `CF2172` | 2025 ICPC 亞洲台中區域賽（線上鏡像） | 215 | 2583 | 14 | ✓ | [PDF](https://codeforces.com/contest/2172/attachments/download/34304/main.pdf) |
 | `CF2181` | 2025-2026 ICPC NERC 北歐亞決賽（線上鏡像） | 372 | 3898 | 13 | ✓ | [PDF](https://neerc.ifmo.ru/archive/2025/nef-2025-statement.pdf) |
 | `CF2206` | 2026 ICPC 亞太冠軍賽（線上鏡像） | 186 | 2075 | 13 | ✓ | [PDF](https://storage.googleapis.com/files.icpc.jp/championship2026/problemset.pdf) |
 | `GYM106797` | GCPC 2026（Gym 鏡像） | 8 | 122 | 13 | ✓ | [官網資料頁](https://2026.gcpc.nwerc.eu/materials) |
@@ -98,7 +98,7 @@ subs = [json.loads(line) for line in open("team-contests-v0.1/contest_submission
 
 ## 出處與授權
 
-- 資料來源：提交與排名取自 Codeforces 官方 API（`contest.status`、`contest.standings`），擷取日期 2026-12-10；題敘取自各比賽官方公布的題本（見上方表格）；台中區域賽的題本由主辦方提供，NCPC 取自 Kattis 的題目頁面。
+- 資料來源：提交與排名取自 Codeforces 官方 API（`contest.status`、`contest.standings`），擷取日期 2026-12-10；題敘取自各比賽官方公布的題本（見上方表格），NCPC 取自 Kattis 的題目頁面。
 - 我們做過的處理：只留隊伍與比賽當下的提交；隊名、帳號與提交編號都換成代號或刪除；時間改成距開賽的秒數。
 - 核對：每支隊伍「已通過」的題目都和提交紀錄逐筆對得上；92 題的題名和 Codeforces 一致，每題的範例筆數和題本一致。
 - 比賽與題目屬各比賽主辦方與題目作者；題本頁面都沒有寫明可以轉載，這裡只為教學與練習收錄，並標明出處。本資料是為 YTP 黑客松教學與練習整理的；若有權利人要求移除，請聯絡主辦方。

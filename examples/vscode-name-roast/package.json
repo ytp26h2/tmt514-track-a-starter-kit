@@ -1,0 +1,58 @@
+{
+  "name": "ytp-name-roast",
+  "displayName": "YTP 範例：函式命名銳評",
+  "description": "在 C++ 裡選一個函式，旁邊開出面板，請 LLM 銳評這個函式名稱取得好不好、為什麼、有沒有更好的名字。",
+  "version": "0.1.0",
+  "publisher": "ytp-hackathon",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Education", "Other"],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "nameRoast.roast", "title": "銳評這個函式名稱", "category": "YTP" },
+      { "command": "nameRoast.randomSubmission", "title": "從資料包抽一份 C++ 提交來銳評", "category": "YTP" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "nameRoast.roast", "when": "editorLangId == cpp || editorLangId == c", "group": "navigation@100" }
+      ],
+      "commandPalette": [
+        { "command": "nameRoast.roast", "when": "editorLangId == cpp || editorLangId == c" }
+      ]
+    },
+    "configuration": {
+      "title": "函式命名銳評",
+      "properties": {
+        "nameRoast.serverUrl": {
+          "type": "string",
+          "default": "http://127.0.0.1:8791",
+          "description": "本機後端（server.py）的網址"
+        },
+        "nameRoast.autoStartServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "找不到後端時，自動用 Python 啟動這個資料夾裡的 server.py"
+        },
+        "nameRoast.pythonCommand": {
+          "type": "string",
+          "default": "",
+          "description": "啟動後端用的 Python 指令；留空時 Windows 用 py，其他系統用 python3"
+        },
+        "nameRoast.animations": {
+          "type": "boolean",
+          "default": true,
+          "description": "分數揭曉的拉霸、彩帶、火焰、震動等動畫（面板右上角也能切換）。沒有特別設定時，系統開了「減少動態效果」就預設關閉。"
+        },
+        "nameRoast.simulate": {
+          "type": "string",
+          "default": "",
+          "enum": ["", "bad_json", "timeout"],
+          "enumDescriptions": ["正常", "dry-run 時第一次故意回傳壞掉的格式，看程式檢查怎麼重試", "dry-run 時故意逾時，看錯誤畫面"],
+          "description": "練習出錯處理（只在 dry-run 有效）"
+        }
+      }
+    }
+  }
+}

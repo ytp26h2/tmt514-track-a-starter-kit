@@ -10,7 +10,19 @@
 | `sample-v0.1/` | 10 | 25 | 73（4 位使用者） | 先看懂格式、寫測試、做 Demo |
 | `cf1000-v0.1/` | 1000 | 1184 | 5045（40 位使用者） | 推薦、統計、檢索這類需要量的功能 |
 
-另外有一份 **`team-contests-v0.1/`**（12/10 加入）：7 場 ICPC 規則團體賽、795 支真實隊伍的排名、8961 筆比賽中提交的時間與結果，以及 92 題題敘。它的格式和 v0.1 不同（沒有 `submissions.jsonl`、`user_history.jsonl`，也沒有程式碼），不能設成 `DATAPACK`，`check_format.py` 也不適用；說明見 [`team-contests-v0.1/README.md`](team-contests-v0.1/README.md)。
+另外有一份 **`team-contests-v0.1/`**（12/11 加入）：7 場 ICPC 規則團體賽、795 支真實隊伍的排名、8961 筆比賽中提交的時間與結果，以及 92 題題敘。它的格式和 v0.1 不同（沒有 `submissions.jsonl`、`user_history.jsonl`，也沒有程式碼），不能設成 `DATAPACK`，`check_format.py` 也不適用；說明見 [`team-contests-v0.1/README.md`](team-contests-v0.1/README.md)。
+
+各場比賽的官方題本：
+
+| 比賽 | 官方題本 |
+|---|---|
+| `CF2172` 2025 ICPC 亞洲台中區域賽 | [main.pdf](https://codeforces.com/contest/2172/attachments/download/34304/main.pdf) |
+| `CF2181` 2025-2026 ICPC NERC 北歐亞決賽 | [nef-2025-statement.pdf](https://neerc.ifmo.ru/archive/2025/nef-2025-statement.pdf) |
+| `CF2206` 2026 ICPC 亞太冠軍賽 | [problemset.pdf](https://storage.googleapis.com/files.icpc.jp/championship2026/problemset.pdf) |
+| `GYM106797` GCPC 2026 | [官網資料頁](https://2026.gcpc.nwerc.eu/materials) |
+| `GYM106788` NCPC 2026 | [Kattis 題目頁](https://ncpc26.kattis.com/contests/ncpc26/problems) |
+| `GYM106787` UKIEPC 2026 | [官網](https://ukiepc.info/2026/) |
+| `GYM106796` NAC 2026 | [官網題目頁](https://nac.icpc.global/problems/2026/nac) |
 
 ```
 data/

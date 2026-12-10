@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "函式命名銳評（Run Extension）",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "${workspaceFolder}/sample",
+        "${workspaceFolder}/sample/roast-me.cpp"
+      ]
+    }
+  ]
+}

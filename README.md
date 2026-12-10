@@ -79,7 +79,7 @@ python check_format.py cf1000-v0.1
 # → ✓ 格式 v0.1 檢查通過：1000 題、1184 筆提交、5045 筆歷程
 ```
 
-另有一份 `team-contests-v0.1`（12/10 加入）：7 場 ICPC 規則團體賽的真實隊伍排名、比賽中每一筆提交的時間與結果，以及 92 題題敘。格式和上面兩份不同，不能設成 `DATAPACK`；說明見 [`data/team-contests-v0.1/README.md`](data/team-contests-v0.1/README.md)。
+另有一份 `team-contests-v0.1`（12/11 加入）：7 場 ICPC 規則團體賽的真實隊伍排名、比賽中每一筆提交的時間與結果，以及 92 題題敘。格式和上面兩份不同，不能設成 `DATAPACK`；說明見 [`data/team-contests-v0.1/README.md`](data/team-contests-v0.1/README.md)。
 
 12/12 沿用這些資料包，當天不另外發資料。
 
