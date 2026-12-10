@@ -345,6 +345,7 @@ function settings() {
   const i = cfg().inspect("animations") || {};
   return {
     animations: cfg().get("animations", true),
+    speed: cfg().get("animationSpeed", "normal"),
     explicit: [i.globalValue, i.workspaceValue, i.workspaceFolderValue].some((v) => v !== undefined),
   };
 }
@@ -413,6 +414,7 @@ async function onPanelMessage(m, context) {
       await openWalkthrough(context);
     } else if (m.type === "setAnimations") {
       await cfg().update("animations", Boolean(m.on), vscode.ConfigurationTarget.Global);
+      if (m.on && m.speed) await cfg().update("animationSpeed", m.speed, vscode.ConfigurationTarget.Global);
     } else if (m.type === "apply") {
       await applyName(m.name);
     } else if (m.type === "copy") {
@@ -518,7 +520,9 @@ function activate(context) {
     vscode.commands.registerCommand("nameRoast.start", wrap(openWalkthrough, context)),
     vscode.window.onDidChangeVisibleTextEditors(() => last && last.result && !last.applied && panel && highlight()),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
-      if (e.affectsConfiguration("nameRoast.animations")) tell({ type: "settings", settings: settings() });
+      if (e.affectsConfiguration("nameRoast.animations") || e.affectsConfiguration("nameRoast.animationSpeed")) {
+        tell({ type: "settings", settings: settings() });
+      }
       if (e.affectsConfiguration("nameRoast.envFile")) {
         try {
           if (await restartServer(context, "換了 nameRoast.envFile")) await checkLlm(context, true);

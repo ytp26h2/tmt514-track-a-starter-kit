@@ -8,7 +8,7 @@
 - **Webview 面板**：用 `createWebviewPanel` 開在編輯器旁邊，面板和擴充套件用 `postMessage` 溝通。
 - **規範三**：LLM 只回固定格式的 JSON；程式先檢查它建議的名字（合法識別字、不撞名、命名風格一致），不合格就帶著錯誤重試。
 - **規範二**：可以從資料包抽一份真實的 C++ 提交來評。
-- **先交出自己的想法**：AI 的建議要等你自己取過名字（或主動跳過）才看得到；分數揭曉有動畫，右上角可以關掉。
+- **先交出自己的想法**：AI 的建議要等你自己取過名字（或主動跳過）才看得到；分數揭曉有動畫，右上角可以調快、調慢或關掉。
 
 純 JavaScript＋Python 標準函式庫，不需要 `npm install`，也不需要編譯。
 
@@ -47,7 +47,7 @@ Windows 可以手動建立 `.vscode` 資料夾，再把 `launch.json.example` �
 
 右邊開出面板：分數先像拉霸一樣跳動，落地時依分數放火焰、火花或彩帶，接著一句銳評一個字一個字打出來，最後是「光看名字會以為…」對照「讀完本體它其實…」和為什麼。被評的函式在編輯器裡會標上底色。
 
-動畫播放中點一下面板或按任一鍵就直接看結果；不想要動畫，取消勾選面板右上角的「動畫」（會記在設定 `nameRoast.animations`）。
+整段開場動畫大約 3 秒。播放中點一下面板或按任一鍵就直接看結果；面板右上角的「動畫」可以選快（約 1.5 秒）、一般、慢（約 4.5 秒）或關（會記在設定 `nameRoast.animationSpeed`、`nameRoast.animations`）。
 
 ![步驟 3：右邊開出面板，看銳評](doc/step-3-panel.svg)
 
@@ -106,10 +106,10 @@ LLM 的設定和 API key 放在一個叫 `.env` 的純文字檔，一行一個 `
 
 ```bash
 python3 examples/vscode-name-roast/make_vsix.py
-# → examples/vscode-name-roast/ytp-name-roast-0.2.0.vsix
+# → examples/vscode-name-roast/ytp-name-roast-0.3.0.vsix
 ```
 
-安裝：在 VS Code 的「擴充功能」面板按右上角「⋯」→「從 VSIX 安裝…」選這個檔案，或執行 `code --install-extension examples/vscode-name-roast/ytp-name-roast-0.2.0.vsix`。
+安裝：在 VS Code 的「擴充功能」面板按右上角「⋯」→「從 VSIX 安裝…」選這個檔案，或執行 `code --install-extension examples/vscode-name-roast/ytp-name-roast-0.3.0.vsix`。
 要移除，就在「擴充功能」面板找到「YTP 範例：函式命名銳評」解除安裝。
 
 - 打包只用 Python 標準函式庫，不需要 npm 或 vsce。.vsix 其實是一個 zip，裡面放了什麼寫在 `make_vsix.py` 的開頭。
@@ -160,6 +160,7 @@ python3 examples/vscode-name-roast/make_vsix.py
 | `nameRoast.envFile` | 空白 | LLM 設定檔（`.env`）的路徑；留空時依序找 starter kit 根目錄的 `.env`、「設定 LLM」建立的擴充套件專用 `.env` |
 | `nameRoast.pythonCommand` | 空白（Windows 用 `py`，其他系統用 `python3`） | 啟動後端用的 Python 指令 |
 | `nameRoast.animations` | `true` | 分數揭曉的拉霸、彩帶、火焰、震動等動畫；面板右上角也能切換。沒有特別設定時，系統開了「減少動態效果」就預設關閉 |
+| `nameRoast.animationSpeed` | `normal` | 開場動畫的速度：快約 1.5 秒、一般約 3 秒、慢約 4.5 秒；面板右上角也能切換 |
 | `nameRoast.simulate` | 空白 | 練習出錯處理：`bad_json`、`timeout` |
 
 也可以自己開後端：在 starter kit 根目錄執行 `python3 examples/vscode-name-roast/server.py`。
@@ -188,7 +189,8 @@ python3 examples/vscode-name-roast/make_vsix.py
 - **面板顯示「找不到函式」**：游標要放在函式裡或函式名稱上。巨集包起來的區塊（例如 `rep(i, n) { ... }`）和匿名 lambda 不算函式。
 - **面板一直顯示 dry-run**：看面板上方黃色卡片寫的「設定檔」和「還缺」。卡片寫「還沒有 .env」，就按「設定 LLM…」。
 - **改了 `.env` 沒有生效**：擴充套件只在它正在用的那份 .env 存檔時自動重開後端（是哪一份，看黃色卡片或「輸出」面板）。後端是自己手動開的話，要自己重開。
-- **動畫太吵、或電腦跑不動**：取消勾選面板右上角的「動畫」，之後都不會播。
+- **動畫太吵、或電腦跑不動**：面板右上角的「動畫」選「快」或「關」。
+- **字一個一個出來得很慢**：舊版的動畫是「每個字等一下」，VS Code 把面板當成背景時，瀏覽器會把計時器放慢到一秒一次，就變成一秒一個字。現在改成照經過的時間計算，被放慢時整段也會在幾秒內播完；還是覺得慢，就把「動畫」選「快」。
 - **改名改到不該改的地方**：套用只看名字，不分作用域（具名 lambda 例外，只改它所在的區塊）。按 Ctrl+Z（macOS：Cmd+Z）復原即可。
 
 ## 延伸

@@ -28,7 +28,11 @@ ul, ol { margin: 0; padding-left: 1.3em; }
   display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none;
   font-size: 0.85em; color: var(--vscode-descriptionForeground);
 }
-.toggle input { margin: 0; accent-color: var(--vscode-charts-orange, #d18616); }
+.toggle select {
+  font: inherit; padding: 1px 4px; border-radius: 2px; cursor: pointer;
+  color: var(--vscode-dropdown-foreground); background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, rgba(128, 128, 128, 0.35));
+}
 .badge {
   font-size: 0.8em; padding: 1px 9px; border-radius: 10px;
   background: var(--vscode-badge-background); color: var(--vscode-badge-foreground);

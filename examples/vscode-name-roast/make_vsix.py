@@ -35,7 +35,7 @@ README = """# YTP 範例：函式命名銳評
 - 要真的銳評：執行「YTP: 函式命名銳評：設定 LLM（.env）」。它會問 .env 放哪裡、用哪一家，從範本建立 .env，游標停在要貼 API key 的那一行；存檔後自動重新啟動後端並測試連線。已經有 starter kit 的 `.env` 的話，選「選擇一份已經有的 .env…」指過去就好。
 - .env 要填的欄位：`LLM_PROVIDER`（`anthropic` 或 `openai`），加上那一家的金鑰（`ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`）；用 `openai` 還要填 `LLM_MODEL`，不是 OpenAI 官方服務再填 `OPENAI_BASE_URL`。
 - 手邊沒有 C++ 檔案：執行「YTP: 函式命名銳評：打開練習檔」，或「YTP: 從資料包抽一份 C++ 提交來銳評」。
-- 不想要動畫：取消勾選面板右上角的「動畫」。
+- 動畫太慢或不想要：面板右上角的「動畫」選「快」或「關」；播放中點一下面板也能直接看結果。
 
 完整說明在 starter kit 的 `examples/vscode-name-roast/README.md`。
 資料包 `data/sample-v0.1` 的出處與授權見 `data/README.md`；程式碼採 MIT 授權（`LICENSE.txt`）。

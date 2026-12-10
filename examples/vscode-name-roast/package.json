@@ -2,7 +2,7 @@
   "name": "ytp-name-roast",
   "displayName": "YTP 範例：函式命名銳評",
   "description": "在 C++ 裡選一個函式，旁邊開出面板，請 LLM 銳評這個函式名稱取得好不好、為什麼、有沒有更好的名字。",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "ytp-hackathon",
   "license": "MIT",
   "engines": { "vscode": "^1.85.0" },
@@ -89,7 +89,14 @@
         "nameRoast.animations": {
           "type": "boolean",
           "default": true,
-          "description": "分數揭曉的拉霸、彩帶、火焰、震動等動畫（面板右上角也能切換）。沒有特別設定時，系統開了「減少動態效果」就預設關閉。"
+          "description": "分數揭曉的拉霸、彩帶、火焰、震動等動畫（面板右上角也能切換，選「關」）。沒有特別設定時，系統開了「減少動態效果」就預設關閉。"
+        },
+        "nameRoast.animationSpeed": {
+          "type": "string",
+          "default": "normal",
+          "enum": ["fast", "normal", "slow"],
+          "enumDescriptions": ["快：大約 1.5 秒", "一般：大約 3 秒", "慢：大約 4.5 秒，比較有懸念"],
+          "description": "分數揭曉動畫的速度（面板右上角也能切換）。播放中點一下面板或按任一鍵可以直接看結果"
         },
         "nameRoast.simulate": {
           "type": "string",

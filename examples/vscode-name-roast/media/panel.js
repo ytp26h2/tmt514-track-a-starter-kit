@@ -11,7 +11,9 @@
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const SKIP = Symbol("skip");
 
-  let settings = { animations: true, explicit: false };
+  let settings = { animations: true, explicit: false, speed: "normal" };
+  const SPEED = { fast: 0.5, normal: 1, slow: 1.6 }; // 開場動畫的時間乘上這個數字
+  const pace = () => SPEED[settings.speed] || 1;
   let view = null; // 目前的結果畫面：{ msg, els, mine, applied }
   let intro = null; // 正在播的開場動畫
   const timers = new Set();
@@ -19,7 +21,36 @@
   // 沒有特別設定過時，系統開了「減少動態效果」就不播動畫
   const animOn = () => (settings.explicit ? settings.animations : settings.animations && !reduceMotion.matches);
   const send = (type, extra) => vscode.postMessage({ type, ...extra });
-  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+  // 下一次更新畫面的時機：requestAnimationFrame 和 setTimeout 誰先到用誰。
+  // VS Code 的面板有時會被瀏覽器當成「背景」，setTimeout 被放慢到一秒才跑一次；
+  // 所以動畫一律照「經過了多少時間」決定畫面，而不是「每一步等多久」，被放慢時也不會越拖越久。
+  function nextFrame() {
+    return new Promise((ok) => {
+      let done = false;
+      const go = () => {
+        if (done) return;
+        done = true;
+        cancelAnimationFrame(raf);
+        clearTimeout(timer);
+        ok();
+      };
+      const raf = requestAnimationFrame(go);
+      const timer = setTimeout(go, 16);
+    });
+  }
+
+  // 在 ms 毫秒內，把進度 p（0→1）交給 step；still() 回傳 false 就停下來
+  async function tween(ms, step, still = () => true) {
+    const t0 = performance.now();
+    for (;;) {
+      if (!still()) throw SKIP;
+      const p = ms <= 0 ? 1 : Math.min(1, (performance.now() - t0) / ms);
+      step(p);
+      if (p >= 1) return;
+      await nextFrame();
+    }
+  }
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function h(tag, attrs, ...kids) {
@@ -57,26 +88,32 @@
     app.replaceChildren(...nodes);
   }
 
+  const motionValue = () => (animOn() ? settings.speed || "normal" : "off");
+
   function syncMotion() {
     document.body.classList.toggle("no-anim", !animOn());
-    document.querySelectorAll(".toggle input").forEach((b) => (b.checked = animOn()));
+    document.querySelectorAll(".toggle select").forEach((s) => (s.value = motionValue()));
   }
 
+  // 右上角的「動畫」：關、快、一般、慢（存在設定 nameRoast.animations 和 nameRoast.animationSpeed）
   function header(right) {
-    const box = h("input", { type: "checkbox", checked: animOn() });
-    box.addEventListener("change", () => {
-      settings = { animations: box.checked, explicit: true };
+    const sel = h("select", { "aria-label": "動畫" },
+      [["off", "關"], ["fast", "快"], ["normal", "一般"], ["slow", "慢"]].map(([v, label]) => h("option", { value: v }, label)));
+    sel.value = motionValue();
+    sel.addEventListener("change", () => {
+      const on = sel.value !== "off";
+      settings = { animations: on, explicit: true, speed: on ? sel.value : settings.speed };
       syncMotion();
-      if (!box.checked) {
+      if (!on) {
         skipIntro();
         fx.clear();
       }
-      send("setAnimations", { on: box.checked });
+      send("setAnimations", { on, speed: settings.speed });
     });
     return h("header", { class: "top" },
       h("h1", {}, "函式命名銳評"),
       h("div", { class: "top-right" }, right,
-        h("label", { class: "toggle", title: "分數揭曉的拉霸、彩帶、火焰、震動等動畫" }, box, "動畫")));
+        h("label", { class: "toggle", title: "分數揭曉的拉霸、彩帶、火焰、震動等動畫" }, "動畫", sel)));
   }
 
   function checkLog(log, attempts, seconds) {
@@ -222,13 +259,16 @@
   }
 
   // 開場動畫：拉霸 → 落地（依分數放火焰、火花或彩帶）→ 分數條一格一格亮 → 銳評打字 → 其他區塊滑進來
+  // 「一般」速度大約 3 秒；每一段都照經過的時間計算，計時器被放慢時也會在差不多的時間內播完
   async function playIntro(els, d, tr) {
     const me = { hint: h("div", { class: "skip-hint" }, "點一下或按任一鍵跳過") };
     intro = me;
     document.body.append(me.hint);
     const hidden = [els.tier, els.roast, ...els.rest];
     hidden.forEach((el) => el.classList.add("hidden"));
-    const wait = (ms) => new Promise((ok, no) => setTimeout(() => (intro === me ? ok() : no(SKIP)), ms));
+    const k = pace();
+    const still = () => intro === me;
+    const run = (ms, step) => tween(ms * k, step, still);
     me.finish = () => {
       if (intro !== me) return;
       intro = null;
@@ -241,44 +281,55 @@
       hidden.forEach((el) => el.classList.remove("hidden"));
     };
     try {
-      await wait(150);
+      await run(100, () => {});
+      // 1. 拉霸：數字亂跳、分數條像等化器一樣閃，越跳越慢
       els.num.classList.add("spinning");
-      const t0 = performance.now();
+      let last = -1e9;
       let prev = 0;
-      while (performance.now() - t0 < 1300) {
+      await run(900, (p) => {
+        const now = performance.now();
+        if (now - last < (40 + p * 160) * k) return;
+        last = now;
         let n;
         do n = 1 + Math.floor(Math.random() * 10); while (n === prev);
         prev = n;
         els.num.textContent = String(n);
         els.segs.forEach((s, i) => (s.className = i < n ? "flicker" : ""));
-        await wait(40 + (performance.now() - t0) / 9); // 越跳越慢
-      }
+      });
+      // 2. 落地：數字蓋章、衝擊波，分數條一格一格亮
       els.num.textContent = String(d.score);
       els.num.className = "stamp";
       els.segs.forEach((s) => (s.className = ""));
       impact(els.num, tr.key);
-      for (let i = 0; i < d.score; i++) {
-        els.segs[i].className = "on pop";
-        await wait(45);
-      }
+      await run(40 * d.score, (p) => {
+        const n = Math.ceil(p * d.score);
+        els.segs.forEach((s, i) => i < n && !s.classList.contains("on") && (s.className = "on pop"));
+      });
       els.tier.classList.remove("hidden");
       els.tier.classList.add("pop-in");
-      await wait(350);
+      await run(250, () => {});
+      // 3. 銳評一個字一個字打出來（標點後面停一下；整句最多 1 秒）
+      const chars = Array.from(d.roast);
+      const cost = chars.map((c) => (/[，。！？、；：,.!?]/.test(c) ? 90 : 18));
+      const total = cost.reduce((a, b) => a + b, 0);
       els.roast.textContent = "";
       els.roast.classList.remove("hidden");
       els.roast.classList.add("typing");
-      const chars = Array.from(d.roast);
-      for (let i = 1; i <= chars.length; i++) {
-        els.roast.textContent = chars.slice(0, i).join("");
-        await wait(/[，。！？、；：]/.test(chars[i - 1]) ? 140 : 28);
-      }
+      await run(Math.min(total, 1000), (p) => {
+        let n = 0;
+        for (let acc = 0; n < chars.length && acc + cost[n] <= p * total + 1e-6; n++) acc += cost[n];
+        els.roast.textContent = chars.slice(0, p >= 1 ? chars.length : n).join("");
+      });
       els.roast.classList.remove("typing");
-      await wait(200);
-      for (const el of els.rest) {
-        el.classList.remove("hidden");
-        el.classList.add("slide-in");
-        await wait(110);
-      }
+      await run(150, () => {});
+      // 4. 其他區塊依序滑進來
+      await run(70 * els.rest.length, (p) => {
+        els.rest.slice(0, Math.ceil(p * els.rest.length)).forEach((el) => {
+          if (!el.classList.contains("hidden")) return;
+          el.classList.remove("hidden");
+          el.classList.add("slide-in");
+        });
+      });
       me.finish();
     } catch (e) {
       if (e !== SKIP) throw e;
@@ -459,13 +510,20 @@
   async function celebrate(num, badge, col, before, after) {
     const delta = after - before;
     badge.classList.add("hidden");
-    for (let i = 0; i <= Math.abs(delta); i++) {
-      if (!num.isConnected) return;
-      num.textContent = String(before + Math.sign(delta) * i);
-      num.classList.remove("tick");
-      void num.offsetWidth;
-      num.classList.add("tick");
-      await sleep(Math.min(150, 700 / Math.max(1, Math.abs(delta))));
+    let shown = null;
+    try {
+      await tween(Math.min(700, Math.abs(delta) * 140) * pace(), (p) => {
+        const v = before + Math.sign(delta) * Math.round(p * Math.abs(delta));
+        if (v === shown) return;
+        shown = v;
+        num.textContent = String(v);
+        num.classList.remove("tick");
+        void num.offsetWidth;
+        num.classList.add("tick");
+      }, () => num.isConnected);
+    } catch (e) {
+      if (e !== SKIP) throw e;
+      return;
     }
     if (!num.isConnected || !animOn()) return badge.classList.remove("hidden");
     badge.classList.remove("hidden");
