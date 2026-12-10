@@ -1,14 +1,16 @@
 # 範例資料包（格式 v0.1）
 
 賽前公布的範例資料，讓各隊先練習「讀進指定資料、接上自己的工具」。
-12/12 當天會公布正式資料包與指定題組；格式若改版，主辦方會提供轉換方式。
+12/12 沿用這裡的資料包，當天不另外發資料，也沒有指定題組（見《題目 A 賽前公告》）。
 
-有兩份，格式完全相同。後端（`server/`）與 `03-new-problem/craft.py` **預設讀 `cf1000-v0.1`**；要換成小資料包，在 `.env` 設 `DATAPACK=data/sample-v0.1`。
+格式 v0.1 的有兩份，格式完全相同。後端（`server/`）與 `03-new-problem/craft.py` **預設讀 `cf1000-v0.1`**；要換成小資料包，在 `.env` 設 `DATAPACK=data/sample-v0.1`。
 
 | 資料包 | 題數 | 提交 | 歷程 | 適合 |
 |---|---|---|---|---|
 | `sample-v0.1/` | 10 | 25 | 73（4 位使用者） | 先看懂格式、寫測試、做 Demo |
 | `cf1000-v0.1/` | 1000 | 1184 | 5045（40 位使用者） | 推薦、統計、檢索這類需要量的功能 |
+
+另外有一份 **`team-contests-v0.1/`**（12/10 加入）：7 場 ICPC 規則團體賽、795 支真實隊伍的排名、8961 筆比賽中提交的時間與結果，以及 92 題題敘。它的格式和 v0.1 不同（沒有 `submissions.jsonl`、`user_history.jsonl`，也沒有程式碼），不能設成 `DATAPACK`，`check_format.py` 也不適用；說明見 [`team-contests-v0.1/README.md`](team-contests-v0.1/README.md)。
 
 ```
 data/
@@ -23,6 +25,7 @@ data/
 │   ├── submissions.jsonl    1184 筆提交
 │   ├── user_history.jsonl   5045 筆解題歷程（40 位合成使用者）
 │   └── stats.json           統計與出處
+├── team-contests-v0.1/  ← 團體賽場次紀錄，格式不同，說明見它的 README.md
 └── _build/              ← 產生方式（原始擷取資料＋轉換程式），一般使用不需要
 ```
 
@@ -133,5 +136,6 @@ problems = [json.loads(line) for line in open("sample-v0.1/problems.jsonl", enco
 - 提交程式碼：[open-r1/codeforces-submissions](https://huggingface.co/datasets/open-r1/codeforces-submissions)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hant)），`selected_incorrect` 與 `selected_accepted` 子集
 - 本資料包是修改後的版本：挑選部分題目與提交、轉換成格式 v0.1、題敘數學式標記改為 `$…$`、`checker` 欄位由程式推斷，並加上合成的使用者與時間軸（見上方「使用前請先知道」）。
 - 題目原文版權屬 Codeforces 與各題作者，提交的程式碼屬原提交者。本資料包是為 YTP 黑客松教學與練習整理的；若有權利人要求移除，請聯絡主辦方。
-- 資料檔（`sample-v0.1/`、`cf1000-v0.1/`、`_build/raw/`）不適用 starter kit 的 MIT 授權；本資料夾裡的程式（`check_format.py`、`_build/*.py`）則採 MIT，見根目錄的 [`LICENSE`](../LICENSE)。
+- `team-contests-v0.1/`：提交與排名取自 Codeforces 官方 API，題敘取自各比賽官方公布的題本；出處與處理方式見它的 `README.md`。
+- 資料檔（`sample-v0.1/`、`cf1000-v0.1/`、`team-contests-v0.1/`、`_build/raw/`）不適用 starter kit 的 MIT 授權；本資料夾裡的程式（`check_format.py`、`_build/*.py`）則採 MIT，見根目錄的 [`LICENSE`](../LICENSE)。
 - 擷取日期：`sample-v0.1` 為 2026-11-13，`cf1000-v0.1` 為 2026-11-14。

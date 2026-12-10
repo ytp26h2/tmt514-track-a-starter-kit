@@ -1,0 +1,31 @@
+{
+  "contests": 7,
+  "teams": 795,
+  "teams_by_size": {
+    "3": 526,
+    "2": 226,
+    "1": 43
+  },
+  "submissions": 8961,
+  "verdicts": {
+    "WRONG_ANSWER": 3984,
+    "OK": 3514,
+    "TIME_LIMIT_EXCEEDED": 878,
+    "RUNTIME_ERROR": 321,
+    "COMPILATION_ERROR": 186,
+    "MEMORY_LIMIT_EXCEEDED": 71,
+    "IDLENESS_LIMIT_EXCEEDED": 7
+  },
+  "fetched_at": "2026-12-10",
+  "source": "Codeforces API contest.status / contest.standings (participantType=CONTESTANT, teams only)",
+  "problems_with_statements": 92,
+  "contests_with_statements": [
+    "CF2172",
+    "CF2181",
+    "CF2206",
+    "GYM106797",
+    "GYM106788",
+    "GYM106787",
+    "GYM106796"
+  ]
+}

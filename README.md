@@ -27,7 +27,8 @@ starter-kit/
 │  └─ config.py     # 讀 .env
 ├─ data/
 │  ├─ sample-v0.1/               # 範例資料包：Codeforces 10 題、25 筆提交、73 筆解題歷程
-│  └─ cf1000-v0.1/               # 大資料包：1000 題、1184 筆提交、5045 筆解題歷程（同一格式）
+│  ├─ cf1000-v0.1/               # 大資料包：1000 題、1184 筆提交、5045 筆解題歷程（同一格式）
+│  └─ team-contests-v0.1/        # 團體賽場次紀錄：7 場、795 隊、8961 筆比賽中提交、92 題題敘（格式不同）
 ├─ tests/                        # 後端自動測試：python -m unittest discover tests
 ├─ problems/
 │  └─ max-subarray-delete-one/   # 題包格式範例（題目、思路、正解、暴力、產生器、錯解、測資）
@@ -35,7 +36,8 @@ starter-kit/
 ├─ 02-record-synthesis/          # 方向 2 紀錄綜整：AC 後 AI 訪談 → 洞見卡 → 間隔複習
 ├─ 03-new-problem/               # 方向 3 創意新題：你出點子和正解 → AI 寫暴力解、產生器、錯解 → 程式對拍、做測資、驗測資強度
 └─ examples/
-   └─ fusion-lab/                # 完整作品範例：雙題融合出題器（方向 3）→ python examples/fusion-lab/serve.py
+   ├─ fusion-lab/                # 完整作品範例：雙題融合出題器（方向 3）→ python examples/fusion-lab/serve.py
+   └─ vscode-name-roast/         # VS Code＋Webview 範例：選一個 C++ 函式，請 LLM 銳評它的名字取得好不好
 ```
 
 ## 先跑跑看（不需要 API key）
@@ -77,7 +79,9 @@ python check_format.py cf1000-v0.1
 # → ✓ 格式 v0.1 檢查通過：1000 題、1184 筆提交、5045 筆歷程
 ```
 
-11/28 模擬賽與 12/12 公布的資料包會沿用同一格式；若改版，主辦方會提供轉換方式。
+另有一份 `team-contests-v0.1`（12/10 加入）：7 場 ICPC 規則團體賽的真實隊伍排名、比賽中每一筆提交的時間與結果，以及 92 題題敘。格式和上面兩份不同，不能設成 `DATAPACK`；說明見 [`data/team-contests-v0.1/README.md`](data/team-contests-v0.1/README.md)。
+
+12/12 沿用這些資料包，當天不另外發資料。
 
 ## 接上 LLM
 
@@ -127,7 +131,8 @@ mkdir -p .claude/skills && cp -r skills/ytp-starter-kit .claude/skills/
 ## 授權與資料來源
 
 - 程式碼採 [MIT 授權](LICENSE)，著作權人為 YTP 少年圖靈計畫：可以自由使用、修改、再散布，只要保留 `LICENSE` 裡的版權與授權聲明。
-- 資料包不適用 MIT：`data/sample-v0.1/`、`data/cf1000-v0.1/`、`data/_build/raw/` 依下列來源的授權。`data/` 裡的程式（`check_format.py`、`_build/*.py`）仍採 MIT。
-- `data/` 的題目、題解取自 Hugging Face 的 [open-r1/codeforces](https://huggingface.co/datasets/open-r1/codeforces)，提交程式碼取自 [open-r1/codeforces-submissions](https://huggingface.co/datasets/open-r1/codeforces-submissions)，兩者皆採 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hant) 授權。
+- 資料包不適用 MIT：`data/sample-v0.1/`、`data/cf1000-v0.1/`、`data/team-contests-v0.1/`、`data/_build/raw/` 依下列來源的授權。`data/` 裡的程式（`check_format.py`、`_build/*.py`）仍採 MIT。
+- `sample-v0.1`、`cf1000-v0.1` 的題目、題解取自 Hugging Face 的 [open-r1/codeforces](https://huggingface.co/datasets/open-r1/codeforces)，提交程式碼取自 [open-r1/codeforces-submissions](https://huggingface.co/datasets/open-r1/codeforces-submissions)，兩者皆採 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hant) 授權。
 - 我們做過修改：挑選部分題目與提交、轉換成資料包格式 v0.1、整理題敘的數學式標記，並加上合成的使用者與練習時間軸。細節見 [`data/README.md`](data/README.md)。
+- `data/team-contests-v0.1/` 的提交與排名取自 Codeforces 官方 API，題敘取自各比賽官方公布的題本；隊名與帳號已換成代號。細節見它的 [`README.md`](data/team-contests-v0.1/README.md)。
 - 題目原文版權屬 Codeforces 與各題作者，提交的程式碼屬原提交者。資料包是為 YTP 黑客松教學與練習整理的；若有權利人要求移除，請聯絡主辦方。

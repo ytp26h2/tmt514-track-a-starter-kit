@@ -27,5 +27,5 @@
 ## 延伸
 
 - 想用 TypeScript：`npx --package yo --package generator-code -- yo code` 建新專案，再把 `extension.js` 的邏輯搬過去。
-- 想要更豐富的畫面：用 Webview 面板，或把 `risks` 轉成編輯器裡的波浪底線（Diagnostics）。
+- 想要更豐富的畫面：用 Webview 面板，或把 `risks` 轉成編輯器裡的波浪底線（Diagnostics）。Webview 的完整範例見 [`examples/vscode-name-roast`](../../examples/vscode-name-roast/)。
 - 想即時提示：監聽 `onDidChangeTextDocument`，記得做節流（debounce），不然每打一個字就呼叫一次 LLM。
